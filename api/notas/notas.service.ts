@@ -465,12 +465,13 @@ export const notasService = {
       return { ok: false, error: { code: 'VALIDATION_PRODUCTOS_VACIOS', message: 'Debe incluir al menos un producto' } }
     }
 
-    // TC-NTA-001: verificar nota duplicada
+    // TC-NTA-001: verificar nota duplicada (ignorar anuladas — pueden re-subirse)
     const { data: existe } = await supabase
       .from('notas_venta')
-      .select('id')
+      .select('id, estado')
       .eq('numero_nota', input.numeroNota)
-      .single()
+      .neq('estado', 'anulada')
+      .maybeSingle()
 
     if (existe) {
       return { ok: false, error: { code: 'CONFLICT_NOTA_DUPLICADA', message: `Ya existe una nota con número ${input.numeroNota}` } }
