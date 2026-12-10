@@ -158,7 +158,7 @@ export async function parsearNota(file: File): Promise<ResultadoParseoNota> {
     const ES_PRECIO = /^\$?\d{1,3}(\.\d{3})+([,]\d+)?$|^\$?\d+[,]\d{2}$/
     const codigoProducto = codItems
       .filter((it) => !ES_PRECIO.test(it.str.trim()))
-      .map((it) => it.str.trim()).join('').trim()
+      .map((it) => it.str.trim()).join('').trim().toUpperCase()
     if (!codigoProducto) continue
 
     // Descripción: entre xDesc y xPrecio (excluye columnas de precio)
@@ -201,7 +201,7 @@ function extraerProductosTextoPlano(texto: string, errores: string[]): LineaNota
   let match: RegExpExecArray | null
   while ((match = REGEX_PROD_TEXTO.exec(cuerpo)) !== null) {
     const cantidad       = parseInt(match[1], 10)
-    const codigoProducto = match[2].trim()
+    const codigoProducto = match[2].trim().toUpperCase()
     const descripcion    = match[3].trim()
     const clave = `${codigoProducto}-${cantidad}`
     if (vistos.has(clave) || cantidad <= 0) continue
