@@ -124,7 +124,7 @@ export async function parsearNota(file: File): Promise<ResultadoParseoNota> {
     .filter((it) => HEADER_PRECIO.test(it.str) && it.x > xDesc)
     .sort((a, b) => a.x - b.x)[0]?.x ?? Infinity
 
-  const MARGEN = 20 // tolerancia px — aumentado para capturar códigos desalineados del encabezado
+  const MARGEN = 12 // tolerancia px para capturar códigos que arrancan antes del encabezado
 
   // 3. Recorrer filas de productos (las que están DEBAJO del encabezado)
   const productos: LineaNota[] = []
@@ -139,8 +139,8 @@ export async function parsearNota(file: File): Promise<ResultadoParseoNota> {
 
     // Items de la columna Cantidad (x cercano a xCant)
     const cantItems = fila.filter((it) => it.x < xCod - MARGEN && it.x >= xCant - MARGEN)
-    // Items de la columna Codigo (entre xCod y xDesc, con margen derecho para capturar sufijos largos)
-    const codItems  = fila.filter((it) => it.x >= xCod - MARGEN && it.x < xDesc + MARGEN)
+    // Items de la columna Codigo (entre xCod y xDesc)
+    const codItems  = fila.filter((it) => it.x >= xCod - MARGEN && it.x < xDesc)
 
     if (cantItems.length === 0 || codItems.length === 0) continue
 
