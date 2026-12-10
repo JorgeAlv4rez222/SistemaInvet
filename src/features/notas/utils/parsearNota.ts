@@ -95,7 +95,7 @@ export async function parsearNota(file: File): Promise<ResultadoParseoNota> {
   const HEADER_PRECIO = /^(Precio|P\.?\s*Unit(ario)?|Valor|Total|Importe|Neto)$/i
   const FIN_TABLA     = /^(Sub\s*Total|Condici[oó]n|En\s+efectivo|Descuento\s+1)$/i
 
-  const filas = agruparFilas(todosItems, 6)
+  const filas = agruparFilas(todosItems, 9)
 
   // Buscar fila de encabezado (contiene "Cantidad" y "Cod..." en la misma fila)
   let headerFila: Item[] | null = null
@@ -124,7 +124,7 @@ export async function parsearNota(file: File): Promise<ResultadoParseoNota> {
     .filter((it) => HEADER_PRECIO.test(it.str) && it.x > xDesc)
     .sort((a, b) => a.x - b.x)[0]?.x ?? Infinity
 
-  const MARGEN = 12 // tolerancia px — aumentado para capturar códigos que arrancan antes del header
+  const MARGEN = 20 // tolerancia px — aumentado para capturar códigos desalineados del encabezado
 
   // 3. Recorrer filas de productos (las que están DEBAJO del encabezado)
   const productos: LineaNota[] = []
@@ -139,8 +139,8 @@ export async function parsearNota(file: File): Promise<ResultadoParseoNota> {
 
     // Items de la columna Cantidad (x cercano a xCant)
     const cantItems = fila.filter((it) => it.x < xCod - MARGEN && it.x >= xCant - MARGEN)
-    // Items de la columna Codigo (entre xCod y xDesc, sin margen derecho para no cortar sufijos cortos)
-    const codItems  = fila.filter((it) => it.x >= xCod - MARGEN && it.x < xDesc)
+    // Items de la columna Codigo (entre xCod y xDesc, con margen derecho para capturar sufijos largos)
+    const codItems  = fila.filter((it) => it.x >= xCod - MARGEN && it.x < xDesc + MARGEN)
 
     if (cantItems.length === 0 || codItems.length === 0) continue
 
