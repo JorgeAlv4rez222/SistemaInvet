@@ -16645,7 +16645,7 @@ input[type="radio"] {
   color: var(--text-secondary); border-radius: 7px; padding: .4rem .9rem; font-size: .82rem; cursor: pointer;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 480px) {
   .sd-kpis    { grid-template-columns: 1fr; }
   .sd-toolbar { flex-direction: column; align-items: stretch; }
   .sd-toolbar-dcha { justify-content: flex-end; }

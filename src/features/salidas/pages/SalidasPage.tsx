@@ -294,7 +294,7 @@ export function SalidasPage() {
           <input
             type="search"
             className="sd-search"
-            placeholder="Buscar por número de NV, cliente o transportista..."
+            placeholder="Buscar..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             autoComplete="off"
