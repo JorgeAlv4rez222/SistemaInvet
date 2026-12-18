@@ -274,7 +274,6 @@ export function SalidasPage() {
               <span className="sd-kpi-num">{kpis.porRevisar}</span>
               <span className="sd-kpi-lbl">Por Revisar</span>
             </div>
-            {kpis.porRevisar > 0 && <span className="sd-kpi-badge sd-kpi-badge--amber">Requiere acción</span>}
           </div>
           <div className="sd-kpi sd-kpi--green">
             <div className="sd-kpi-icon sd-kpi-icon--green"><IcoTruck size={20} /></div>
