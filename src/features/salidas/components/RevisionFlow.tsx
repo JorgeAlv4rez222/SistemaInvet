@@ -347,6 +347,7 @@ export function RevisionFlow({
   const [confirmandoId, setConfirmandoId]       = useState<string | null>(null)
   const [cantidadesEdit, setCantidadesEdit]     = useState<Record<string, string>>({})
   const [destacadoId, setDestacadoId]           = useState<string | null>(null)
+  const [tabActiva, setTabActiva]               = useState<'pendientes' | 'revisados'>('pendientes')
 
   function toggleExpandido(id: string) {
     setExpandidos(prev => {
@@ -678,8 +679,12 @@ export function RevisionFlow({
 
   // ── Render ────────────────────────────────────────────────────────────────
 
+  const nombre   = localStorage.getItem('user_nombre') ?? 'Usuario'
+  const rolLabel = rolUsuario === 'admin' ? 'Administrador' : rolUsuario === 'supervisor' ? 'Supervisor' : rolUsuario
+  const iniciales = nombre.split(' ').slice(0, 2).map(p => p[0] ?? '').join('').toUpperCase()
+
   return (
-    <div className="nd-page">
+    <div className="rvt-page">
       {mostrarModalChofer && (
         <ModalChofer
           notaId={notaId}
@@ -696,159 +701,7 @@ export function RevisionFlow({
         />
       )}
 
-      {/* ── Header ejecutivo ── */}
-      <div className="nd-header">
-        <div className="rv2-header-top-row">
-          <button
-            className="btn-volver"
-            onClick={() => {
-              if (paso.tipo === 'lista') { onCerrar() }
-              else { setPaso({ tipo: 'lista' }); setError(null); setScanError(''); setScanInput('') }
-            }}
-          >
-            <IcoBack size={16} /> Volver
-          </button>
-          <div className="rv2-header-centro">
-            <h2 className="rv2-nv-titulo">NV {numeroNota}</h2>
-            <span className={`badge ${yaDespachada ? 'badge-despachada' : estadoNota === 'revisada' ? 'badge-revisada' : 'badge-preparacion'}`}>
-              {yaDespachada ? 'Despachada' : estadoNota === 'revisada' ? 'Revisada' : 'En Revisión'}
-            </span>
-          </div>
-          <div className="rv2-header-derecha">
-            {!yaDespachada && todosRevisados && esAdmin && (
-              <button
-                className="nd-btn-enviar"
-                disabled={offline}
-                onClick={() => setMostrarModalChofer(true)}
-              >
-                <IcoTruck size={14} /> Lista para despacho
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Meta strip */}
-        {yaDespachada ? (
-          /* ── Diseño corporativo 3 columnas (solo despachadas) ── */
-          <div className="rv-desp-meta">
-            {/* Col 1: Cliente */}
-            <div className="rv-desp-col">
-              <div className="rv-desp-col-ico"><IcoBuilding size={15} /></div>
-              <div className="rv-desp-col-data">
-                <span className="rv-desp-main">{nombreCliente}</span>
-                {rutCliente && <span className="rv-desp-sub">RUT {rutCliente}</span>}
-                {numeroOc   && <span className="rv-desp-sub">OC {numeroOc}</span>}
-              </div>
-            </div>
-            <div className="rv-desp-sep" />
-            {/* Col 2: Chofer */}
-            <div className="rv-desp-col">
-              <div className="rv-desp-col-ico"><IcoTruck size={15} /></div>
-              <div className="rv-desp-col-data">
-                <span className="rv-desp-sub-label">Chofer</span>
-                <span className="rv-desp-main">{nombreChofer ?? 'Sin asignar'}</span>
-              </div>
-            </div>
-            <div className="rv-desp-sep" />
-            {/* Col 3: Fechas */}
-            <div className="rv-desp-col">
-              <div className="rv-desp-col-ico"><IcoCalendar size={15} /></div>
-              <div className="rv-desp-col-data">
-                <span className="rv-desp-fecha-row">
-                  <span className="rv-desp-sub-label">Preparada</span>
-                  <span className="rv-desp-sub">{fmtFecha(fechaPreparacion)}</span>
-                </span>
-                <span className="rv-desp-fecha-row">
-                  <span className="rv-desp-sub-label">Despachada</span>
-                  <span className="rv-desp-sub">{fmtFecha(fechaDespacho)}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* ── Tira horizontal estilo despachada (en revisión) ── */
-          <div className="rv-desp-meta rv2-meta-strip">
-            <div className="rv-desp-col">
-              <div className="rv-desp-col-ico"><IcoBuilding size={15} /></div>
-              <div className="rv-desp-col-data">
-                <span className="rv-desp-main">{nombreCliente}</span>
-                {rutCliente && <span className="rv-desp-sub">RUT {rutCliente}</span>}
-                {numeroOc   && <span className="rv-desp-sub">OC {numeroOc}</span>}
-              </div>
-            </div>
-            <div className="rv-desp-sep" />
-            <div className="rv-desp-col">
-              <div className="rv-desp-col-ico"><IcoClock size={15} /></div>
-              <div className="rv-desp-col-data">
-                <span className="rv-desp-sub-label">Preparación</span>
-                {fechaPreparacion
-                  ? <span className="rv-desp-main">{fmtFecha(fechaPreparacion)}</span>
-                  : <span className="rv-desp-sub">—</span>
-                }
-                <div className="rv2-meta-progress" style={{ marginTop: 6 }}>
-                  <div className="rv2-meta-progress-bar" style={{ width: `${pctGlobal}%` }} />
-                </div>
-                <span className="rv2-meta-progress-label">{itemsRevisados}/{totalItems} revisados</span>
-              </div>
-            </div>
-            {paso.tipo === 'lista' && esAdmin && (
-              <>
-                <div className="rv-desp-sep" />
-                <div className="rv-desp-col" style={{ justifyContent: 'center' }}>
-                  <button
-                    className="rv2-btn-anular"
-                    disabled={offline}
-                    onClick={() => setMostrarModalAnular(true)}
-                  >
-                    <IcoAlert size={13} /> Anular NV
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-
-      {/* ── Avisos ── */}
-      {offline && <div className="nd-aviso nd-aviso--offline">Sin conexión — modo solo lectura.</div>}
-      {error   && <div className="nd-aviso nd-aviso--error">{error}</div>}
-
-      {/* Anular NV movido al header */}
-
-      {/* ── Banner devolución registrada ── */}
-      {tieneDev && (
-        <div className="rv-dev-banner">
-          <div className="rv-dev-banner-header">
-            <span className="rv-dev-banner-ico">↩</span>
-            <span className="rv-dev-banner-titulo">Devolución registrada</span>
-          </div>
-          {devolucion?.items?.length ? (
-            <table className="rv-dev-tabla">
-              <thead>
-                <tr>
-                  <th>SKU</th>
-                  <th>Producto</th>
-                  <th>Cant.</th>
-                </tr>
-              </thead>
-              <tbody>
-                {devolucion.items.map((it, i) => (
-                  <tr key={i}>
-                    <td><span className="rv-dev-sku">{it.sku}</span></td>
-                    <td>{it.nombre}</td>
-                    <td className="rv-dev-cant">{it.cantidad}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : null}
-        </div>
-      )}
-
-
-      {/* ══ VISTA LISTA ════════════════════════════════════════════════════ */}
-      {/* ── Modal scanner inline ── */}
+      {/* ── Scanner modal inline ── */}
       {itemEscaneando && (() => {
         const item = items.find(i => i.notaProductoId === itemEscaneando)
         if (!item) return null
@@ -899,222 +752,350 @@ export function RevisionFlow({
         )
       })()}
 
-      {paso.tipo === 'lista' && (
-        <>
-          {comentarioDespacho && (
-            <div className="nd-aviso" style={{ borderColor: 'var(--color-blue-500)', background: 'color-mix(in srgb, var(--color-blue-500) 10%, transparent)' }}>
-              <strong>Comentario:</strong> {comentarioDespacho}
+      {/* ═══════════════════════════════════════════════════════
+          HEADER SUPERIOR — logo + breadcrumb + perfil
+      ════════════════════════════════════════════════════════ */}
+      <header className="rvt-topbar">
+        <div className="rvt-topbar-izq">
+          <img src="/logo-grantt.png" alt="Grantt" className="rvt-logo" />
+          <nav className="rvt-breadcrumb">
+            <span className="rvt-breadcrumb-parent">NV Despacho</span>
+            <span className="rvt-breadcrumb-sep">›</span>
+            <span className="rvt-breadcrumb-current">NV {numeroNota}</span>
+          </nav>
+        </div>
+        <div className="rvt-topbar-der">
+          <div className="rvt-avatar">{iniciales}</div>
+          <div className="rvt-perfil">
+            <span className="rvt-perfil-nombre">{nombre}</span>
+            <span className="rvt-perfil-rol">{rolLabel}</span>
+          </div>
+          <button className="rvt-help-btn" title="Ayuda">?</button>
+        </div>
+      </header>
+
+      {/* ═══════════════════════════════════════════════════════
+          BARRA NV — volver + título + estado + anular
+      ════════════════════════════════════════════════════════ */}
+      <div className="rvt-nv-bar">
+        <div className="rvt-nv-bar-izq">
+          <button className="rvt-btn-volver" onClick={() => {
+            if (paso.tipo === 'lista') { onCerrar() }
+            else { setPaso({ tipo: 'lista' }); setError(null); setScanError(''); setScanInput('') }
+          }}>
+            <IcoBack size={15} /> Volver
+          </button>
+          <h2 className="rvt-nv-titulo">NV {numeroNota}</h2>
+          <span className={`rvt-badge-estado ${yaDespachada ? 'rvt-badge-estado--verde' : 'rvt-badge-estado--ambar'}`}>
+            {yaDespachada ? 'Despachada' : estadoNota === 'revisada' ? 'Revisada' : 'En Revisión'}
+          </span>
+        </div>
+        {esAdmin && !yaDespachada && (
+          <button className="rvt-btn-anular" disabled={offline} onClick={() => setMostrarModalAnular(true)}>
+            <IcoAlert size={13} /> Anular NV
+          </button>
+        )}
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════
+          CONTENIDO PRINCIPAL — scroll
+      ════════════════════════════════════════════════════════ */}
+      <div className="rvt-body">
+
+        {/* Avisos */}
+        {offline && <div className="nd-aviso nd-aviso--offline">Sin conexión — modo solo lectura.</div>}
+        {error   && <div className="nd-aviso nd-aviso--error">{error}</div>}
+        {comentarioDespacho && (
+          <div className="nd-aviso" style={{ borderColor: 'var(--color-blue-500)', background: 'color-mix(in srgb, var(--color-blue-500) 10%, transparent)' }}>
+            <strong>Comentario:</strong> {comentarioDespacho}
+          </div>
+        )}
+
+        {/* ── Tarjetas resumen ── */}
+        <div className="rvt-cards">
+
+          {/* Card cliente + preparación (expandible) */}
+          <div
+            className={`rvt-card rvt-card--clickable ${expandidos.has('__cliente__') ? 'rvt-card--expanded' : ''}`}
+            onClick={() => toggleExpandido('__cliente__')}
+          >
+            <div className="rvt-card-ico"><IcoBuilding size={16} /></div>
+            <div className="rvt-card-body" style={{ flex: 1 }}>
+              <div className="rvt-card-row-main">
+                <span className="rvt-card-titulo">{nombreCliente.toUpperCase()}</span>
+                <div className="rvt-card-metas">
+                  {rutCliente && <span className="rvt-card-meta">RUT {rutCliente}</span>}
+                  {numeroOc   && <span className="rvt-card-meta">OC {numeroOc}</span>}
+                </div>
+              </div>
+              {expandidos.has('__cliente__') && (
+                <div className="rvt-card-detalle">
+                  <div className="rvt-card-detalle-row">
+                    <IcoCalendar size={13} />
+                    <span className="rvt-card-label">PREPARACIÓN</span>
+                    <span className="rvt-card-titulo">{fmtFecha(fechaPreparacion)}</span>
+                  </div>
+                  {yaDespachada && fechaDespacho && (
+                    <div className="rvt-card-detalle-row">
+                      <IcoTruck size={13} />
+                      <span className="rvt-card-label">DESPACHADA</span>
+                      <span className="rvt-card-titulo">{fmtFecha(fechaDespacho)}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <span className="rvt-card-chevron">{expandidos.has('__cliente__') ? '▲' : '▼'}</span>
+          </div>
+
+          {/* Card progreso */}
+          <div className="rvt-card rvt-card--progreso">
+            <div className="rvt-card-ico"><IcoDoc size={16} /></div>
+            <div className="rvt-card-body" style={{ flex: 1 }}>
+              <span className="rvt-card-titulo">{itemsRevisados} / {totalItems} Ítems Revisados</span>
+              <div className="rvt-progress-bar">
+                <div className="rvt-progress-fill" style={{ width: `${pctGlobal}%` }} />
+              </div>
+              <div className="rvt-progress-meta">
+                <span className={`rvt-progress-estado ${todosRevisados ? 'rvt-progress-estado--ok' : ''}`}>
+                  {todosRevisados ? '✓ Todos revisados' : 'En proceso de escaneo'}
+                </span>
+                <span className="rvt-progress-pct">{pctGlobal}% completado</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card devolución (si aplica) */}
+          {tieneDev && devolucion?.items?.length && (
+            <div className="rvt-card rvt-card--dev">
+              <div className="rvt-card-ico" style={{ color: '#f59e0b' }}>↩</div>
+              <div className="rvt-card-body">
+                <span className="rvt-card-label">DEVOLUCIÓN REGISTRADA</span>
+                {devolucion.items.map((it, i) => (
+                  <span key={i} className="rvt-card-meta">
+                    <span className="rvt-dev-sku">{it.sku}</span> — {it.nombre} × {it.cantidad}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
+        </div>
 
-          {/* ── Barra de búsqueda ── */}
-          <div className="rv2-search-bar">
-            <span className="rv2-search-ico"><IcoSearch size={15} /></span>
+        {/* ── Barra búsqueda/escaneo ── */}
+        {paso.tipo === 'lista' && (
+          <div className="rvt-search-bar">
+            <span className="rvt-search-ico"><IcoSearch size={16} /></span>
             <input
-              className="rv2-search-input"
+              className="rvt-search-input"
               type="text"
-              placeholder="Buscar por SKU, descripción o código de barras…"
+              placeholder="Buscar o escanear SKU, descripción..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
             {busqueda && (
-              <button className="rv2-search-clear" onClick={() => setBusqueda('')}>✕</button>
+              <button className="rvt-search-clear" onClick={() => setBusqueda('')}>✕</button>
             )}
             <BarcodeScanner
               onDetected={(codigo) => handleScanBusqueda(codigo)}
-              title="Buscar producto por código"
+              title="Escanear con Cámara"
             />
           </div>
+        )}
 
-          {/* ── Lista de productos ── */}
-          {(() => {
-            const q = busqueda.toLowerCase().trim()
-            const filtrar = (arr: ItemRevision[]) =>
-              q ? arr.filter(i =>
-                i.sku.toLowerCase().includes(q) ||
-                i.nombre.toLowerCase().includes(q) ||
-                (i.codigoBarra?.toLowerCase().includes(q) ?? false) ||
-                (i.skuEquivalente?.toLowerCase().includes(q) ?? false)
-              ) : arr
-            const pendFiltrados = filtrar(pendientes)
-            const compFiltrados = filtrar(completados)
-            return (
-              <div className="rv2-lista">
-                <div className="rv2-lista-header">
-                  <span className="rv2-lista-header-cantidad">Cantidad</span>
+        {/* ── TABS + LISTA ── */}
+        {paso.tipo === 'lista' && (() => {
+          const q = busqueda.toLowerCase().trim()
+          const filtrar = (arr: ItemRevision[]) =>
+            q ? arr.filter(i =>
+              i.sku.toLowerCase().includes(q) ||
+              i.nombre.toLowerCase().includes(q) ||
+              (i.codigoBarra?.toLowerCase().includes(q) ?? false) ||
+              (i.skuEquivalente?.toLowerCase().includes(q) ?? false)
+            ) : arr
+          const pendFiltrados = filtrar(pendientes)
+          const compFiltrados = filtrar(completados)
+
+          return (
+            <>
+              {/* Tabs */}
+              <div className="rvt-tabs">
+                <button
+                  className={`rvt-tab ${tabActiva === 'pendientes' ? 'rvt-tab--activa' : ''}`}
+                  onClick={() => setTabActiva('pendientes')}
+                >
+                  PENDIENTES <span className="rvt-tab-badge">{pendFiltrados.length}</span>
+                </button>
+                <button
+                  className={`rvt-tab ${tabActiva === 'revisados' ? 'rvt-tab--activa' : ''}`}
+                  onClick={() => setTabActiva('revisados')}
+                >
+                  REVISADOS <span className="rvt-tab-badge rvt-tab-badge--ok">{compFiltrados.length}</span>
+                </button>
+              </div>
+
+              {/* Cabecera de columnas */}
+              <div className="rvt-tabla-header">
+                <span className="rvt-th-producto">PRODUCTO / SKU</span>
+                <span className="rvt-th-estado">ESTADO</span>
+                <span className="rvt-th-cantidad">CANTIDAD</span>
+                <span className="rvt-th-acciones">ACCIONES</span>
+              </div>
+
+              {/* Filas */}
+              <div className="rvt-lista">
+                {tabActiva === 'pendientes' && (
+                  pendFiltrados.length > 0
+                    ? pendFiltrados.map(renderFila)
+                    : <div className="rv2-sin-resultados">{q ? `Sin resultados para "${busqueda}"` : 'Todos los ítems revisados'}</div>
+                )}
+                {tabActiva === 'revisados' && (
+                  compFiltrados.length > 0
+                    ? compFiltrados.map(renderFila)
+                    : <div className="rv2-sin-resultados">Aún no hay ítems revisados</div>
+                )}
+              </div>
+            </>
+          )
+        })()}
+
+        {/* ══ ESCANEAR PRODUCTO ══════════════════════════════════════════════ */}
+        {paso.tipo === 'escanear_producto' && (
+          <div className="rv-scan-paso">
+            <div className="rv-scan-producto-info">
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                <code className="nd-prod-sku-inline" style={{ flexShrink: 0 }}>{paso.item.skuEquivalente ?? paso.item.sku}</code>
+                <span className="nd-prod-nombre" style={{ fontSize: 'var(--font-size-base)' }}>{paso.item.nombre}</span>
+              </div>
+              {paso.item.skuEquivalente ? (
+                <div className="rv-equiv-despacho">
+                  <span className="rv-equiv-row"><span className="rv-equiv-etiqueta">Producto original:</span><code className="rv-equiv-codigo">{paso.item.sku}</code></span>
+                  <span className="rv-equiv-row rv-equiv-row--activo"><span className="rv-equiv-etiqueta">Equivalente asignado:</span><code className="rv-equiv-codigo rv-equiv-codigo--activo">{paso.item.skuEquivalente}</code></span>
                 </div>
-                {pendFiltrados.length > 0 && (
-                  <section>
-                    <h3 className="rv2-seccion-titulo">
-                      Pendientes <span className="rv2-seccion-badge">{pendFiltrados.length}</span>
-                    </h3>
-                    {pendFiltrados.map(renderFila)}
-                  </section>
-                )}
-                {compFiltrados.length > 0 && (
-                  <section>
-                    <h3 className="rv2-seccion-titulo rv2-seccion-titulo--ok">
-                      Revisados <span className="rv2-seccion-badge rv2-seccion-badge--ok">{compFiltrados.length}</span>
-                    </h3>
-                    {compFiltrados.map(renderFila)}
-                  </section>
-                )}
-                {q && pendFiltrados.length === 0 && compFiltrados.length === 0 && (
-                  <div className="rv2-sin-resultados">Sin resultados para "{busqueda}"</div>
-                )}
-              </div>
-            )
-          })()}
-        </>
-      )}
-
-      {/* ══ ESCANEAR PRODUCTO ══════════════════════════════════════════════ */}
-      {paso.tipo === 'escanear_producto' && (
-        <div className="rv-scan-paso">
-          <div className="rv-scan-producto-info">
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-              <code className="nd-prod-sku-inline" style={{ flexShrink: 0 }}>{paso.item.skuEquivalente ?? paso.item.sku}</code>
-              <span className="nd-prod-nombre" style={{ fontSize: 'var(--font-size-base)' }}>{paso.item.nombre}</span>
+              ) : (
+                <div className="nd-prod-codes">
+                  {(() => { const cb = (!paso.item.codigoBarra || !/^\d+$/.test(paso.item.codigoBarra)) ? (paso.item.codigoBarraAlternativo ?? null) : paso.item.codigoBarra; return cb ? <code className="nd-prod-ean">{cb}</code> : null })()}
+                </div>
+              )}
             </div>
-            {paso.item.skuEquivalente ? (
-              <div className="rv-equiv-despacho">
-                <span className="rv-equiv-row"><span className="rv-equiv-etiqueta">Producto original:</span><code className="rv-equiv-codigo">{paso.item.sku}</code></span>
-                <span className="rv-equiv-row rv-equiv-row--activo"><span className="rv-equiv-etiqueta">Equivalente asignado:</span><code className="rv-equiv-codigo rv-equiv-codigo--activo">{paso.item.skuEquivalente}</code></span>
-                {(() => { const cb = (!paso.item.codigoBarra || !/^\d+$/.test(paso.item.codigoBarra)) ? (paso.item.codigoBarraAlternativo ?? null) : paso.item.codigoBarra; return cb ? <code className="nd-prod-ean" style={{ marginTop: '4px' }}>{cb}</code> : null })()}
-              </div>
-            ) : (
-              <div className="nd-prod-codes">
-                {(() => { const cb = (!paso.item.codigoBarra || !/^\d+$/.test(paso.item.codigoBarra)) ? (paso.item.codigoBarraAlternativo ?? null) : paso.item.codigoBarra; return cb ? <code className="nd-prod-ean">{cb}</code> : null })()}
-              </div>
-            )}
-          </div>
-
-          <div className={`nd-scanner-bar ${scanError ? 'nd-scanner-bar--error' : ''}`}>
-            <span className="nd-scanner-icon"><IcoScan size={18} /></span>
-            <input
-              ref={scanRef}
-              className="nd-scanner-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="Escanea el código de barras del producto…"
-              autoComplete="off"
-              value={scanInput}
-              onChange={(e) => setScanInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') { handleEscanearProducto(scanInput); e.preventDefault() }
-              }}
-            />
-            <BarcodeScanner
-              onDetected={(codigo) => { setScanInput(codigo); handleEscanearProducto(codigo) }}
-              title="Escanear producto"
-            />
-          </div>
-          {scanError && <p className="nd-scanner-error">{scanError}</p>}
-
-          <div className="rv-paso-acciones">
-            <button className="btn-secundario" onClick={() => { setPaso({ tipo: 'lista' }); setError(null); setScanError('') }}>
-              ← Volver
-            </button>
-            <button className="btn-primario" onClick={() => handleEscanearProducto(scanInput)}>
-              Confirmar
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ══ CÓDIGO VALIDADO ════════════════════════════════════════════════ */}
-      {paso.tipo === 'codigo_validado' && (
-        <div className="rv-scan-paso">
-          <div style={{ borderLeft: '4px solid #22c55e', borderTop: '1px solid rgba(34,197,94,0.4)', borderRight: '1px solid rgba(34,197,94,0.4)', borderBottom: '1px solid rgba(34,197,94,0.4)', background: 'rgba(34,197,94,0.15)', borderRadius: '8px', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '10px', color: '#4ade80', fontWeight: 700, fontSize: '1rem' }}>
-            <IcoCheck size={20} /> Producto validado correctamente
-          </div>
-          <div className="rv-scan-producto-info">
-            <span className="nd-prod-nombre">{paso.item.nombre}</span>
-            <code className="nd-prod-sku">{paso.item.skuEquivalente ?? paso.item.sku}</code>
-          </div>
-          <div className="rv-paso-acciones">
-            <button className="btn-secundario" onClick={() => { setPaso({ tipo: 'escanear_producto', item: paso.item }); setError(null) }}>
-              ← Volver
-            </button>
-            <button
-              className="btn-primario"
-              onClick={() => setPaso({ tipo: 'ingresar_cantidad', item: paso.item, codigoEscaneado: paso.codigoEscaneado })}
-            >
-              Continuar →
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ══ INGRESAR CANTIDAD ══════════════════════════════════════════════ */}
-      {paso.tipo === 'ingresar_cantidad' && (
-        <div className="rv-scan-paso">
-          <div className="rv-scan-producto-info">
-            <span className="nd-prod-nombre">{paso.item.nombre}</span>
-            <code className="nd-prod-sku">{paso.item.skuEquivalente ?? paso.item.sku}</code>
-          </div>
-
-          <div className="rv-cantidad-panel">
-            <div className="rv-cantidad-referencia">
-              <span className="nd-qty-label">Cantidad despachada registrada</span>
-              <strong className="nd-qty-valor" style={{ fontSize: 'var(--font-size-xl)' }}>{paso.item.cantidadDespachada}</strong>
-            </div>
-            <label className="rv-cantidad-label">
-              <span className="nd-qty-label">Cantidad física contada</span>
+            <div className={`nd-scanner-bar ${scanError ? 'nd-scanner-bar--error' : ''}`}>
+              <span className="nd-scanner-icon"><IcoScan size={18} /></span>
               <input
-                ref={cantidadRef}
-                className="rv-cantidad-input"
-                type="number"
-                min={1}
-                value={cantidad}
-                onChange={(e) => setCantidad(e.target.value)}
-                onKeyDown={(e) => { onlyNumbersKeyDown(e); if (e.key === 'Enter') void handleConfirmarCantidad() }}
-                onPaste={onlyNumbersPaste}
+                ref={scanRef}
+                className="nd-scanner-input"
+                type="text"
+                inputMode="numeric"
+                placeholder="Escanea el código de barras del producto…"
+                autoComplete="off"
+                value={scanInput}
+                onChange={(e) => setScanInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { handleEscanearProducto(scanInput); e.preventDefault() }
+                }}
               />
-            </label>
-          </div>
-
-          <div className="rv-paso-acciones">
-            <button
-              className="btn-secundario"
-              onClick={() => { setPaso({ tipo: 'escanear_producto', item: paso.item }); setError(null) }}
-            >
-              ← Volver
-            </button>
-            <button
-              className="btn-primario"
-              disabled={validar.isPending || !cantidad}
-              onClick={() => void handleConfirmarCantidad()}
-            >
-              {validar.isPending ? 'Validando…' : 'Confirmar cantidad'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ══ RESULTADO ══════════════════════════════════════════════════════ */}
-      {paso.tipo === 'resultado' && (
-        <div className="rv-scan-paso">
-          <div className="nd-aviso" style={{ borderColor: 'var(--color-green-500)', background: 'color-mix(in srgb, var(--color-green-500) 10%, transparent)', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-              <IcoCheck size={18} /> {paso.todosRevisados ? '¡Todos los productos revisados!' : 'Producto validado'}
+              <BarcodeScanner
+                onDetected={(codigo) => { setScanInput(codigo); handleEscanearProducto(codigo) }}
+                title="Escanear producto"
+              />
             </div>
-            <p style={{ margin: 0, opacity: 0.85 }}>{paso.mensaje}</p>
+            {scanError && <p className="nd-scanner-error">{scanError}</p>}
+            <div className="rv-paso-acciones">
+              <button className="btn-secundario" onClick={() => { setPaso({ tipo: 'lista' }); setError(null); setScanError('') }}>← Volver</button>
+              <button className="btn-primario" onClick={() => handleEscanearProducto(scanInput)}>Confirmar</button>
+            </div>
           </div>
-          {paso.todosRevisados && esAdmin && (
+        )}
+
+        {/* ══ CÓDIGO VALIDADO ════════════════════════════════════════════════ */}
+        {paso.tipo === 'codigo_validado' && (
+          <div className="rv-scan-paso">
+            <div style={{ borderLeft: '4px solid #22c55e', borderTop: '1px solid rgba(34,197,94,0.4)', borderRight: '1px solid rgba(34,197,94,0.4)', borderBottom: '1px solid rgba(34,197,94,0.4)', background: 'rgba(34,197,94,0.15)', borderRadius: '8px', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '10px', color: '#4ade80', fontWeight: 700, fontSize: '1rem' }}>
+              <IcoCheck size={20} /> Producto validado correctamente
+            </div>
+            <div className="rv-scan-producto-info">
+              <span className="nd-prod-nombre">{paso.item.nombre}</span>
+              <code className="nd-prod-sku">{paso.item.skuEquivalente ?? paso.item.sku}</code>
+            </div>
+            <div className="rv-paso-acciones">
+              <button className="btn-secundario" onClick={() => { setPaso({ tipo: 'escanear_producto', item: paso.item }); setError(null) }}>← Volver</button>
+              <button className="btn-primario" onClick={() => setPaso({ tipo: 'ingresar_cantidad', item: paso.item, codigoEscaneado: paso.codigoEscaneado })}>Continuar →</button>
+            </div>
+          </div>
+        )}
+
+        {/* ══ INGRESAR CANTIDAD ══════════════════════════════════════════════ */}
+        {paso.tipo === 'ingresar_cantidad' && (
+          <div className="rv-scan-paso">
+            <div className="rv-scan-producto-info">
+              <span className="nd-prod-nombre">{paso.item.nombre}</span>
+              <code className="nd-prod-sku">{paso.item.skuEquivalente ?? paso.item.sku}</code>
+            </div>
+            <div className="rv-cantidad-panel">
+              <div className="rv-cantidad-referencia">
+                <span className="nd-qty-label">Cantidad despachada registrada</span>
+                <strong className="nd-qty-valor" style={{ fontSize: 'var(--font-size-xl)' }}>{paso.item.cantidadDespachada}</strong>
+              </div>
+              <label className="rv-cantidad-label">
+                <span className="nd-qty-label">Cantidad física contada</span>
+                <input
+                  ref={cantidadRef}
+                  className="rv-cantidad-input"
+                  type="number"
+                  min={1}
+                  value={cantidad}
+                  onChange={(e) => setCantidad(e.target.value)}
+                  onKeyDown={(e) => { onlyNumbersKeyDown(e); if (e.key === 'Enter') void handleConfirmarCantidad() }}
+                  onPaste={onlyNumbersPaste}
+                />
+              </label>
+            </div>
+            <div className="rv-paso-acciones">
+              <button className="btn-secundario" onClick={() => { setPaso({ tipo: 'escanear_producto', item: paso.item }); setError(null) }}>← Volver</button>
+              <button className="btn-primario" disabled={validar.isPending || !cantidad} onClick={() => void handleConfirmarCantidad()}>
+                {validar.isPending ? 'Validando…' : 'Confirmar cantidad'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ══ RESULTADO ══════════════════════════════════════════════════════ */}
+        {paso.tipo === 'resultado' && (
+          <div className="rv-scan-paso">
+            <div className="nd-aviso" style={{ borderColor: 'var(--color-green-500)', background: 'color-mix(in srgb, var(--color-green-500) 10%, transparent)', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+                <IcoCheck size={18} /> {paso.todosRevisados ? '¡Todos los productos revisados!' : 'Producto validado'}
+              </div>
+              <p style={{ margin: 0, opacity: 0.85 }}>{paso.mensaje}</p>
+            </div>
+            {paso.todosRevisados && esAdmin && (
+              <button className="nd-btn-enviar" style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }} disabled={offline} onClick={() => setMostrarModalChofer(true)}>
+                <IcoTruck size={14} /> Lista para despacho
+              </button>
+            )}
+            <button className="btn-secundario" style={{ marginTop: '0.5rem' }} onClick={() => { setPaso({ tipo: 'lista' }); setError(null) }}>← Volver a la lista</button>
+          </div>
+        )}
+
+      </div>{/* /rvt-body */}
+
+      {/* ═══════════════════════════════════════════════════════
+          FOOTER FIJO
+      ════════════════════════════════════════════════════════ */}
+      {paso.tipo === 'lista' && (
+        <footer className="rvt-footer">
+          <span className="rvt-footer-resumen">
+            Total: {totalItems} ítems · {itemsRevisados} revisados · {pendientes.length} pendientes
+          </span>
+          <div className="rvt-footer-btns">
+            <button className="rvt-btn-pausar" onClick={onCerrar}>Pausar Revisión</button>
             <button
-              className="nd-btn-enviar"
-              style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
-              disabled={offline}
+              className="rvt-btn-despachar"
+              disabled={!todosRevisados || offline || yaDespachada}
               onClick={() => setMostrarModalChofer(true)}
             >
-              <IcoTruck size={14} /> Lista para despacho
+              {yaDespachada ? 'Ya despachada' : `Confirmar Despacho (${itemsRevisados}/${totalItems})`}
             </button>
-          )}
-          <button className="btn-secundario" style={{ marginTop: '0.5rem' }} onClick={() => { setPaso({ tipo: 'lista' }); setError(null) }}>
-            ← Volver a la lista
-          </button>
-        </div>
+          </div>
+        </footer>
       )}
     </div>
   )
