@@ -103,8 +103,8 @@ function RevisionConDetalle({
     revisadoAdmin:          p.revisadoAdmin || p.estado === 'sin_stock',
     estado:                 p.estado,
     skuEquivalente:         p.skuEquivalente ?? null,
-    cutcase:                (p as any).cutcase ?? 1,
-    master:                 (p as any).master  ?? 1,
+    cutcase:                p.cutcase ?? 1,
+    master:                 p.master  ?? 1,
   }))
 
   return (

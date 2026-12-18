@@ -33,11 +33,14 @@ const lineas = []
 let ok = 0, skipped = 0
 
 for (const row of dataRows) {
-  const codigo  = String(row[0] ?? '').trim().toUpperCase()
+  const rawCodigo = String(row[0] ?? '').trim().toUpperCase()
+  // Eliminar ceros a la izquierda en códigos puramente numéricos
+  const codigo = /^\d+$/.test(rawCodigo) ? String(parseInt(rawCodigo, 10)) : rawCodigo
   const cutcase = parsearNumero(row[2])
-  const master  = parsearNumero(row[3])
+  const masterRaw = parsearNumero(row[3])
+  const master  = masterRaw ?? cutcase  // si master vacío, usa cutcase
 
-  if (!codigo || cutcase === null || master === null) {
+  if (!codigo || cutcase === null) {
     skipped++
     continue
   }
