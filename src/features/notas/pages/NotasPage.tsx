@@ -1,50 +1,22 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useNotas } from '../hooks/useNotas'
 import { useConectividad } from '../../../shared/hooks/useConectividad'
 import { ImportarNotaFlow } from '../components/ImportarNotaFlow'
 import type { NotaResumen } from '../services/notas.api'
 
-const ESTADO_LABELS: Record<string, string> = {
-  pendiente:   'Pendiente',
-  preparacion: 'En preparación',
-  completa:    'Completa',
-  despachada:  'Despachada',
-  anulada:     'Anulada',
-}
+type Vista = 'activas' | 'anteriores'
+type Prioridad = 'default' | 'mas_antigua' | 'mas_nueva'
 
-const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-]
-const DIAS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
-
-function BadgeEstado({ estado }: { estado: string }) {
-  return <span className={`badge badge-${estado.replace('_', '-')}`}>{ESTADO_LABELS[estado] ?? estado}</span>
-}
-
-function IconCheck() {
+// ── Íconos ────────────────────────────────────────────────────────────────────
+function IcoClock({ size = 16 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" width={13} height={13}>
-      <polyline points="20 6 9 17 4 12"/>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
+      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
     </svg>
   )
 }
-function IconFiltro() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={15} height={15}>
-      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-    </svg>
-  )
-}
-function IconSearch() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={16} height={16}>
-      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-    </svg>
-  )
-}
-function IcoBox({ size = 14 }: { size?: number }) {
+function IcoBox({ size = 16 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
       <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
@@ -52,36 +24,42 @@ function IcoBox({ size = 14 }: { size?: number }) {
     </svg>
   )
 }
-function IcoClock({ size = 14 }: { size?: number }) {
+function IcoCheck({ size = 16 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
+      <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
     </svg>
   )
 }
-function IcoUser({ size = 14 }: { size?: number }) {
+function IcoTrend({ size = 14 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
+      <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
+    </svg>
+  )
+}
+function IcoUser({ size = 13 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
     </svg>
   )
 }
-function IcoKpiPending({ size = 18 }: { size?: number }) {
+function IcoSearch({ size = 15 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
     </svg>
   )
 }
-function IcoKpiPrep({ size = 18 }: { size?: number }) {
+function IcoFilter({ size = 14 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-      <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
     </svg>
   )
 }
-function IcoKpiDone({ size = 18 }: { size?: number }) {
+function IcoCheckbox({ size = 15 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
       <polyline points="20 6 9 17 4 12"/>
@@ -89,91 +67,156 @@ function IcoKpiDone({ size = 18 }: { size?: number }) {
   )
 }
 
+// ── Prioridad dinámica ────────────────────────────────────────────────────────
+type NivelPrioridad = 'baja' | 'media' | 'alta'
+
+function getPrioridad(creadoEn: string): NivelPrioridad {
+  const horas = (Date.now() - new Date(creadoEn).getTime()) / 3_600_000
+  if (horas < 24) return 'baja'
+  if (horas < 48) return 'media'
+  return 'alta'
+}
+
+function BadgePrioridad({ nivel }: { nivel: NivelPrioridad }) {
+  const map = { baja: 'Baja', media: 'Media', alta: 'Alta' }
+  return <span className={`nv-badge-prioridad nv-badge-prioridad--${nivel}`}>{map[nivel]}</span>
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 function tiempoRelativo(fecha: string): string {
   const diff = Date.now() - new Date(fecha).getTime()
   const min = Math.floor(diff / 60000)
   if (min < 1) return 'hace un momento'
-  if (min < 60) return `hace ${min} min`
+  if (min < 60) return `Hace ${min} min`
   const h = Math.floor(min / 60)
-  if (h < 24) return `hace ${h} h`
+  if (h < 24) return `Hace ${h} h`
   const d = Math.floor(h / 24)
-  return `hace ${d} día${d !== 1 ? 's' : ''}`
+  return `Hace ${d} día${d !== 1 ? 's' : ''}`
 }
 
 function horaCompletada(fecha: string): string {
-  const d = new Date(fecha)
-  return d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })
+  return new Date(fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })
+}
+
+function fechaHoy(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function formatFechaLabel(iso: string): string {
+  const d = new Date(iso + 'T00:00:00')
+  return d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+// ── Subcomponentes ────────────────────────────────────────────────────────────
+function KpiCard({
+  icon, count, label, badge, badgeVariant, variant,
+}: {
+  icon: React.ReactNode
+  count: number
+  label: string
+  badge?: string
+  badgeVariant?: 'amber' | 'cyan' | 'green'
+  variant: 'amber' | 'cyan' | 'green'
+}) {
+  return (
+    <div className={`nv-kpi nv-kpi--${variant}`}>
+      <div className={`nv-kpi-icon nv-kpi-icon--${variant}`}>{icon}</div>
+      <div className="nv-kpi-body">
+        <span className="nv-kpi-num">{count}</span>
+        <span className="nv-kpi-lbl">{label}</span>
+      </div>
+      {badge && (
+        <span className={`nv-kpi-badge nv-kpi-badge--${badgeVariant ?? variant}`}>{badge}</span>
+      )}
+    </div>
+  )
 }
 
 function BarraProgreso({ completados, total }: { completados: number; total: number }) {
   const pct = total > 0 ? Math.round((completados / total) * 100) : 0
   return (
-    <div className="nota-card-progress-wrap">
-      <div className="nota-card-progress-bar">
-        <div className="nota-card-progress-fill" style={{ width: `${pct}%` }} />
+    <div className="nv-progress">
+      <div className="nv-progress-track">
+        <div className="nv-progress-fill" style={{ width: `${pct}%` }} />
       </div>
-      <span className="nota-card-progress-pct">{pct}%</span>
+      <span className="nv-progress-pct">{pct}%</span>
     </div>
   )
 }
 
+function BadgeEstado({ estado }: { estado: string }) {
+  const map: Record<string, string> = {
+    pendiente:   'Pendiente',
+    preparacion: 'En preparación',
+    completa:    'Completa',
+    despachada:  'Despachada',
+    anulada:     'Anulada',
+  }
+  return <span className={`nv-badge-estado nv-badge-estado--${estado}`}>{map[estado] ?? estado}</span>
+}
+
+// ── Componente principal ──────────────────────────────────────────────────────
 export function NotasPage() {
   const navigate    = useNavigate()
   const { offline } = useConectividad()
   const ADMIN_ID    = localStorage.getItem('user_id') ?? ''
   const ROL         = localStorage.getItem('user_rol') ?? ''
-  const [tabActivo,       setTabActivo]       = useState<'pendientes' | 'completas'>('pendientes')
-  const [filtroAnio,      setFiltroAnio]      = useState<string | undefined>(undefined)
-  const [filtroMes,       setFiltroMes]       = useState<string | undefined>(undefined)
-  const [filtroDia,       setFiltroDia]       = useState<string | undefined>(undefined)
-  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
-  const [busqueda,        setBusqueda]        = useState('')
-  const [importar,        setImportar]        = useState(false)
-  const [seleccionadaId,  setSeleccionadaId]  = useState<string | null>(null)
-  const { data, isLoading, isError, refetch } = useNotas(undefined)
 
+  // Guard admin-only
+  useEffect(() => {
+    if (ROL && ROL !== 'admin') navigate('/', { replace: true })
+  }, [ROL, navigate])
+
+  const [vista,       setVista]       = useState<Vista>('activas')
+  const [busqueda,    setBusqueda]    = useState('')
+  const [fechaFiltro, setFechaFiltro] = useState(fechaHoy())
+  const [prioridad,   setPrioridad]   = useState<Prioridad>('default')
+  const [importar,    setImportar]    = useState(false)
+  const [selId,       setSelId]       = useState<string | null>(null)
+  const [filtroAbierto, setFiltroAbierto] = useState(false)
+
+  const { data, isLoading, isError, refetch } = useNotas(undefined)
   const notas = data ?? []
 
-  const hoy = new Date().toISOString().slice(0, 10)
+  const hoy = fechaHoy()
 
   const kpis = useMemo(() => ({
-    pendientes:      notas.filter((n) => n.estado === 'pendiente').length,
-    enPreparacion:   notas.filter((n) => n.estado === 'preparacion').length,
-    completadasHoy:  notas.filter((n) => n.estado === 'completa' && n.fechaPreparacion?.startsWith(hoy)).length,
+    pendiente:      notas.filter((n) => n.estado === 'pendiente').length,
+    enPreparacion:  notas.filter((n) => n.estado === 'preparacion').length,
+    completadasHoy: notas.filter((n) => n.estado === 'completa' && n.fechaPreparacion?.startsWith(hoy)).length,
   }), [notas, hoy])
 
-  const aniosDisponibles = useMemo(() => {
-    const años = new Set(notas.map((n) => n.creadoEn?.slice(0, 4)).filter(Boolean))
-    return Array.from(años).sort().reverse()
-  }, [notas])
-
-  const tieneFiltrFecha = !!(filtroAnio || filtroMes || filtroDia)
-
   const notasFiltradas = useMemo(() => {
-    let lista = notas
-    if (tabActivo === 'pendientes') {
-      lista = lista.filter((n) => n.estado === 'pendiente' || n.estado === 'preparacion')
-    } else {
-      lista = lista.filter((n) => n.estado === 'completa')
-      if (!tieneFiltrFecha) {
-        lista = lista.filter((n) => n.fechaPreparacion?.startsWith(hoy))
-      }
+    let lista = vista === 'activas'
+      ? notas.filter((n) => n.estado === 'pendiente' || n.estado === 'preparacion')
+      : notas.filter((n) => n.estado === 'completa')
+
+    // Filtro por fecha solo en anteriores (fechaPreparacion)
+    if (vista === 'anteriores' && fechaFiltro) {
+      lista = lista.filter((n) => n.fechaPreparacion?.startsWith(fechaFiltro))
     }
+
     if (busqueda.trim()) {
       const q = busqueda.trim().toLowerCase()
-      lista = lista.filter((n) => n.numeroNota.toLowerCase().includes(q) || n.nombreCliente.toLowerCase().includes(q))
+      lista = lista.filter((n) =>
+        n.numeroNota.toLowerCase().includes(q) ||
+        n.nombreCliente.toLowerCase().includes(q)
+      )
     }
-    if (tabActivo === 'completas') {
-      if (filtroAnio) lista = lista.filter((n) => n.fechaPreparacion?.slice(0, 4) === filtroAnio)
-      if (filtroMes)  lista = lista.filter((n) => n.fechaPreparacion?.slice(5, 7) === filtroMes)
-      if (filtroDia)  lista = lista.filter((n) => n.fechaPreparacion?.slice(8, 10) === filtroDia)
+
+    // En preparación siempre primero, luego pendientes; dentro de cada grupo más reciente primero
+    if (vista === 'activas') {
+      lista = [...lista].sort((a, b) => {
+        if (a.estado === b.estado) return b.creadoEn.localeCompare(a.creadoEn)
+        return a.estado === 'preparacion' ? -1 : 1
+      })
     } else {
-      if (filtroAnio) lista = lista.filter((n) => n.creadoEn?.slice(0, 4) === filtroAnio)
-      if (filtroMes)  lista = lista.filter((n) => n.creadoEn?.slice(5, 7) === filtroMes)
-      if (filtroDia)  lista = lista.filter((n) => n.creadoEn?.slice(8, 10) === filtroDia)
+      if (prioridad === 'mas_antigua') lista = [...lista].sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
+      else lista = [...lista].sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))
     }
+
     return lista
-  }, [notas, tabActivo, busqueda, filtroAnio, filtroMes, filtroDia, tieneFiltrFecha, hoy])
+  }, [notas, vista, busqueda, fechaFiltro, prioridad])
 
   if (importar && ROL === 'admin') {
     return (
@@ -185,238 +228,233 @@ export function NotasPage() {
     )
   }
 
-  const filtrosActivos = [filtroAnio, filtroMes, filtroDia].filter(Boolean).length
-
-  function limpiarFiltros() {
-    setFiltroAnio(undefined)
-    setFiltroMes(undefined)
-    setFiltroDia(undefined)
-  }
-
-  function esTomadaPorOtro(nota: NotaResumen): boolean {
-    return !!nota.tomadaPor && nota.tomadaPor !== ADMIN_ID
-  }
-
-  function labelBoton(nota: NotaResumen): string {
-    if (nota.estado === 'completa') return 'Ver nota'
-    if (ROL === 'admin' || ROL === 'supervisor') return 'Ver detalle →'
-    if (nota.estado === 'preparacion') return 'Continuar Picking →'
-    return 'Iniciar Picking →'
-  }
+  if (ROL && ROL !== 'admin') return null
 
   return (
-    <div className="notas-page">
-      <h1 className="notas-titulo">NV preparación</h1>
+    <div className="nv-page">
+      {/* Título */}
+      <div className="nv-header">
+        <div>
+          <h1 className="nv-titulo">NV Preparación</h1>
+          <p className="nv-subtitulo">
+            Gestión de órdenes de preparación. Revisa y completa cada nota de venta asignando
+            operadores y confirmando los ítems despachados.
+          </p>
+        </div>
+      </div>
 
       {offline && <div className="aviso-offline">Sin conexión — modo solo lectura.</div>}
 
-      {/* KPI strip */}
+      {/* KPIs */}
       {!isLoading && !isError && (
-        <div className="notas-kpi-row">
-          <div className={`notas-kpi-card ${tabActivo === 'pendientes' && kpis.pendientes > 0 ? 'notas-kpi-card--amber' : ''}`}>
-            <span className="notas-kpi-icon"><IcoKpiPending /></span>
-            <div>
-              <span className="notas-kpi-num">{kpis.pendientes}</span>
-              <span className="notas-kpi-label">Pendientes</span>
-            </div>
-          </div>
-          <div className={`notas-kpi-card ${kpis.enPreparacion > 0 ? 'notas-kpi-card--blue' : ''}`}>
-            <span className="notas-kpi-icon"><IcoKpiPrep /></span>
-            <div>
-              <span className="notas-kpi-num">{kpis.enPreparacion}</span>
-              <span className="notas-kpi-label">En preparación</span>
-            </div>
-          </div>
-          <div className={`notas-kpi-card ${kpis.completadasHoy > 0 ? 'notas-kpi-card--green' : ''}`}>
-            <span className="notas-kpi-icon"><IcoKpiDone /></span>
-            <div>
-              <span className="notas-kpi-num">{kpis.completadasHoy}</span>
-              <span className="notas-kpi-label">Completadas hoy</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Búsqueda + Filtro */}
-      <div className="notas-toolbar">
-        <p className="notas-descripcion">Gestión de órdenes de preparación. Revisa y completa cada nota de venta asignando operadores y confirmando los ítems despachados.</p>
-        <div className="ing-busqueda">
-          <span className="ing-busqueda-icono"><IconSearch /></span>
-          <input
-            type="search"
-            placeholder="Buscar por número de NV o cliente"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            autoComplete="off"
+        <div className="nv-kpis-row">
+          <KpiCard
+            variant="amber"
+            icon={<IcoClock size={18} />}
+            count={kpis.pendiente}
+            label="Pendientes"
+            badge={undefined}
           />
-          {busqueda && (
-            <button className="ing-busqueda-limpiar" onClick={() => setBusqueda('')}>✕</button>
-          )}
-        </div>
-        <button
-          type="button"
-          className={`ing-filtrar-btn ${filtrosAbiertos ? 'ing-filtrar-btn--abierto' : ''}`}
-          aria-expanded={filtrosAbiertos}
-          onClick={() => setFiltrosAbiertos((v) => !v)}
-        >
-          <IconFiltro />
-          Filtro
-          {filtrosActivos > 0 && <span className="ing-filtrar-badge">{filtrosActivos}</span>}
-        </button>
-        {ROL === 'admin' && (
-          <button className="btn-primario" style={{ flexShrink: 0 }} onClick={() => setImportar(true)} disabled={offline}>
-            + NV
-          </button>
-        )}
-      </div>
-
-      {/* Tabs */}
-      <div className="sal-tabs-estado">
-        <button
-          type="button"
-          className={`sal-estado-btn ${tabActivo === 'pendientes' ? 'sal-estado-btn--activo' : ''}`}
-          onClick={() => { setTabActivo('pendientes'); setSeleccionadaId(null) }}
-        >
-          Pendiente
-          {kpis.pendientes + kpis.enPreparacion > 0 && (
-            <span className="notas-tab-badge">{kpis.pendientes + kpis.enPreparacion}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          className={`sal-estado-btn ${tabActivo === 'completas' ? 'sal-estado-btn--activo sal-estado-btn--completa' : ''}`}
-          onClick={() => { setTabActivo('completas'); setSeleccionadaId(null) }}
-        >
-          Completa
-        </button>
-      </div>
-
-      {tabActivo === 'completas' && !tieneFiltrFecha && (
-        <div className="sal-hoy-banner">
-          Mostrando completadas de hoy
-          <button className="sal-hoy-ver-anteriores" onClick={() => setFiltrosAbiertos(true)}>
-            Ver anteriores
-          </button>
+          <KpiCard
+            variant="cyan"
+            icon={<IcoBox size={18} />}
+            count={kpis.enPreparacion}
+            label="En preparación"
+            badge={kpis.enPreparacion > 0 ? '● Activo' : undefined}
+            badgeVariant="cyan"
+          />
+          <KpiCard
+            variant="green"
+            icon={<IcoCheck size={18} />}
+            count={kpis.completadasHoy}
+            label="Completadas hoy"
+            badge={kpis.completadasHoy > 0 ? '↑' : undefined}
+            badgeVariant="green"
+          />
         </div>
       )}
 
-      {filtrosAbiertos && (
-        <div className="ing-filtros-panel">
-          <div className="ing-filtro-grupo">
-            <span className="ing-filtro-label">Fecha</span>
-            <div className="ing-filtro-opciones">
-              <select className="ing-filtro-select" value={filtroDia ?? ''} onChange={(e) => setFiltroDia(e.target.value || undefined)}>
-                <option value="">Día</option>
-                {DIAS.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-              <select className="ing-filtro-select" value={filtroMes ?? ''} onChange={(e) => setFiltroMes(e.target.value || undefined)}>
-                <option value="">Mes</option>
-                {MESES.map((m, i) => (
-                  <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>
-                ))}
-              </select>
-              <select className="ing-filtro-select" value={filtroAnio ?? ''} onChange={(e) => setFiltroAnio(e.target.value || undefined)}>
-                <option value="">Año</option>
-                {aniosDisponibles.map((a) => <option key={a} value={a}>{a}</option>)}
+      {/* Toolbar */}
+      <div className="nv-toolbar">
+        <div className="nv-toolbar-izq">
+          <div className="nv-search-wrap">
+            <IcoSearch />
+            <input
+              type="search"
+              className="nv-search"
+              placeholder="Buscar por número de NV, cliente o SKU..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              autoComplete="off"
+            />
+            {busqueda && (
+              <button className="nv-search-clear" onClick={() => setBusqueda('')}>✕</button>
+            )}
+          </div>
+
+          <button
+            className={`nv-btn-filtro ${filtroAbierto ? 'nv-btn-filtro--active' : ''}`}
+            type="button"
+            onClick={() => setFiltroAbierto((v) => !v)}
+          >
+            <IcoFilter /> Filtro
+          </button>
+        </div>
+
+        <button
+          className="nv-btn-nueva"
+          type="button"
+          onClick={() => setImportar(true)}
+          disabled={offline}
+        >
+          + Nueva NV
+        </button>
+      </div>
+
+      {/* Panel de filtros (colapsable) */}
+      {filtroAbierto && (
+        <div className="nv-filtros-panel">
+          <div className="nv-filtros-row">
+            <div className="nv-filtro-grupo">
+              <label className="nv-filtro-label">Fecha</label>
+              <input
+                type="date"
+                className="nv-date-input"
+                value={fechaFiltro}
+                onChange={(e) => setFechaFiltro(e.target.value)}
+                title={fechaFiltro ? formatFechaLabel(fechaFiltro) : 'Seleccionar fecha'}
+              />
+            </div>
+            <div className="nv-filtro-grupo">
+              <label className="nv-filtro-label">Prioridad</label>
+              <select
+                className="nv-select-prioridad"
+                value={prioridad}
+                onChange={(e) => setPrioridad(e.target.value as Prioridad)}
+              >
+                <option value="default">Todas</option>
+                <option value="mas_antigua">Más antigua primero</option>
+                <option value="mas_nueva">Más nueva primero</option>
               </select>
             </div>
           </div>
-          {filtrosActivos > 0 && (
-            <button type="button" className="ing-filtro-limpiar" onClick={limpiarFiltros}>
-              Limpiar filtros
-            </button>
-          )}
         </div>
       )}
 
+      {/* Vista header */}
+      <div className="nv-vista-header">
+        <div className="nv-vista-titulo">
+          {vista === 'activas'
+            ? <>Todas las notas activas <span className="nv-vista-count">{kpis.pendiente + kpis.enPreparacion}</span></>
+            : <>Notas completadas</>
+          }
+        </div>
+        <button
+          type="button"
+          className="nv-btn-anteriores"
+          onClick={() => { setVista((v) => v === 'activas' ? 'anteriores' : 'activas'); setSelId(null) }}
+        >
+          {vista === 'activas' ? 'Ver anteriores' : '← Volver a activas'}
+        </button>
+      </div>
+
+      {/* Lista */}
       {isLoading && <p className="cargando">Cargando notas…</p>}
       {isError   && <p className="error">Error al cargar notas</p>}
 
       {!isLoading && !isError && notasFiltradas.length === 0 && (
         <div className="notas-vacio">
-          <p>{filtrosActivos > 0
-            ? 'Sin resultados para el filtro aplicado'
-            : tabActivo === 'pendientes'
-              ? 'No hay notas pendientes de preparación'
-              : 'No hay notas completas'
-          }</p>
+          <p>
+            {vista === 'activas'
+              ? 'No hay notas activas'
+              : 'No hay notas completadas para esta fecha'}
+          </p>
+          {vista === 'anteriores' && (
+            <button className="nv-ver-todas" onClick={() => setFechaFiltro('')}>
+              Ver todas las fechas
+            </button>
+          )}
         </div>
       )}
 
       {!isLoading && !isError && notasFiltradas.length > 0 && (
-        <div className="notas-cards">
+        <div className="nv-cards">
           {notasFiltradas.map((nota: NotaResumen) => {
-            const marcada   = nota.notaId === seleccionadaId
-            const bloqueada = esTomadaPorOtro(nota)
-            const pct       = nota.totalProductos > 0 ? Math.round((nota.productosCompletos / nota.totalProductos) * 100) : 0
+            const sel       = nota.notaId === selId
+            const bloq      = !!nota.tomadaPor && nota.tomadaPor !== ADMIN_ID
+            const prioNivel = nota.estado !== 'completa' ? getPrioridad(nota.creadoEn) : null
+            const pct       = nota.totalProductos > 0
+              ? Math.round((nota.productosCompletos / nota.totalProductos) * 100) : 0
 
             return (
               <div
                 key={nota.notaId}
-                className={`nota-card ${marcada ? 'nota-card--marcada' : ''} ${bloqueada ? 'nota-card--bloqueada' : ''}`}
+                className={`nv-card ${sel ? 'nv-card--sel' : ''} ${bloq ? 'nv-card--bloq' : ''} ${prioNivel ? `nv-card--prio-${prioNivel}` : ''}`}
+                onClick={() => setSelId((c) => c === nota.notaId ? null : nota.notaId)}
               >
-                {/* Cabecera: check + NV + estado */}
-                <div className="nota-card-header">
-                  <button
-                    type="button"
-                    className={`nota-fila-check ${marcada ? 'nota-fila-check--activo' : ''}`}
-                    aria-pressed={marcada}
-                    aria-label={marcada ? `Quitar selección` : `Seleccionar ${nota.numeroNota}`}
-                    onClick={() => setSeleccionadaId((cur) => (cur === nota.notaId ? null : nota.notaId))}
-                  >
-                    {marcada && <IconCheck />}
-                  </button>
-                  <span className="nota-card-numero">{nota.numeroNota}</span>
-                  <div className="nota-card-estado">
-                    <BadgeEstado estado={nota.estado} />
-                  </div>
-                </div>
-
-                {/* Cliente */}
-                <div className="nota-card-cliente">{nota.nombreCliente}</div>
-
-                <hr className="nota-card-divider" />
-
-                {/* Meta row */}
-                <div className="nota-card-meta">
-                  <div className="nota-card-meta-izq">
-                    <span className="nota-expand-item">
-                      <IcoBox size={14} />
-                      {nota.productosCompletos}/{nota.totalProductos} ítems
-                    </span>
-                    {nota.estado === 'preparacion' && (
-                      <BarraProgreso completados={nota.productosCompletos} total={nota.totalProductos} />
-                    )}
-                    <span className="nota-card-sep" aria-hidden="true">|</span>
-                    <span className="nota-expand-item">
-                      <IcoClock size={14} />
-                      {nota.estado === 'completa' && nota.fechaPreparacion
-                        ? horaCompletada(nota.fechaPreparacion)
-                        : tiempoRelativo(nota.creadoEn)
-                      }
-                    </span>
-                    <span className="nota-card-sep" aria-hidden="true">|</span>
-                    <span className="nota-expand-item">
-                      <IcoUser size={14} />
-                      {nota.estado === 'completa'
-                        ? (nota.completadaPor ?? nota.importadoPor ?? 'Sin asignar')
-                        : nota.tomadaPor
-                          ? (bloqueada ? 'En preparación' : 'Asignado')
-                          : 'Sin asignar'
-                      }
-                    </span>
-                  </div>
-
-                  {marcada && (
+                {/* Fila superior */}
+                <div className="nv-card-top">
+                  <div className="nv-card-left">
                     <button
-                      className={`btn-primario nota-card-btn ${nota.estado === 'preparacion' ? 'nota-card-btn--continuar' : ''}`}
-                      disabled={bloqueada}
-                      onClick={() => navigate(`/notas/${nota.notaId}`)}
+                      type="button"
+                      className={`nv-checkbox ${sel ? 'nv-checkbox--on' : ''}`}
+                      onClick={(e) => { e.stopPropagation(); setSelId((c) => c === nota.notaId ? null : nota.notaId) }}
+                      aria-pressed={sel}
                     >
-                      {labelBoton(nota)}
+                      {sel && <IcoCheckbox size={11} />}
                     </button>
-                  )}
+                    <div>
+                      <span className="nv-card-num">{nota.numeroNota}</span>
+                      <span className="nv-card-cliente">{nota.nombreCliente}</span>
+                    </div>
+                  </div>
+                  <div className="nv-card-right">
+                    <div className="nv-card-badges">
+                      <BadgeEstado estado={nota.estado} />
+                      {prioNivel && <BadgePrioridad nivel={prioNivel} />}
+                    </div>
+                    <button
+                      className="nv-btn-accion nv-btn-accion--detalle"
+                      onClick={(e) => { e.stopPropagation(); navigate(`/notas/${nota.notaId}`) }}
+                    >
+                      Ver Detalles
+                    </button>
+                  </div>
                 </div>
+
+                {/* Fila progreso + meta */}
+                <div className="nv-card-mid">
+                  <div className="nv-card-items">
+                    <IcoBox size={13} />
+                    <span>{nota.productosCompletos}/{nota.totalProductos} ítems</span>
+                    <BarraProgreso completados={nota.productosCompletos} total={nota.totalProductos} />
+                  </div>
+
+                  <span className={`nv-card-tiempo ${pct === 0 && nota.estado !== 'completa' ? 'nv-card-tiempo--amber' : ''}`}>
+                    <IcoClock size={13} />
+                    {nota.estado === 'completa' && nota.fechaPreparacion
+                      ? horaCompletada(nota.fechaPreparacion)
+                      : tiempoRelativo(nota.creadoEn)
+                    }
+                  </span>
+
+                  <span className="nv-card-operador">
+                    <IcoUser size={13} />
+                    {nota.tomadaPor
+                      ? (bloq ? 'En preparación' : 'Asignado')
+                      : 'Sin asignar'
+                    }
+                    {!nota.tomadaPor && nota.estado === 'pendiente' && (
+                      <button
+                        className="nv-btn-asignar-plus"
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); navigate(`/notas/${nota.notaId}`) }}
+                        title="Asignar operador"
+                      >+</button>
+                    )}
+                  </span>
+                </div>
+
               </div>
             )
           })}

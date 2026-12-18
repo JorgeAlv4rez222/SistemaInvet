@@ -194,6 +194,20 @@ export function Layout({ children }: Props) {
   })
 
   const expandido = false
+  const esAdmin   = rol === 'admin'
+
+  // Breadcrumb: busca el label del item activo en NAV_ITEMS
+  const moduloActual = NAV_ITEMS.find((item) =>
+    location.pathname === item.ruta ||
+    (item.ruta !== '/' && location.pathname.startsWith(item.ruta.split('?')[0]))
+  )?.label ?? null
+
+  const ROL_LABELS: Record<string, string> = {
+    admin:      'Administrador',
+    supervisor: 'Supervisor de Bodega',
+    operador:   'Operador',
+    etiquetado: 'Etiquetado',
+  }
 
   async function handleLogout() {
     await logout()
@@ -372,6 +386,30 @@ export function Layout({ children }: Props) {
     </nav>
   )
 
+  const AdminTopBar = () => {
+    const iniciales = nombre.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
+    return (
+      <header className="admin-topbar">
+        <div className="admin-topbar-breadcrumb">
+          <span className="admin-topbar-bc-root">Gestión de Operaciones</span>
+          {moduloActual && (
+            <>
+              <span className="admin-topbar-bc-sep">›</span>
+              <span className="admin-topbar-bc-current">{moduloActual}</span>
+            </>
+          )}
+        </div>
+        <div className="admin-topbar-perfil">
+          <div className="admin-topbar-info">
+            <span className="admin-topbar-nombre">{nombre}</span>
+            <span className="admin-topbar-rol">{ROL_LABELS[rol ?? ''] ?? rol}</span>
+          </div>
+          <div className="admin-topbar-avatar" title={nombre}>{iniciales}</div>
+        </div>
+      </header>
+    )
+  }
+
   return (
     <div className="flex min-h-svh bg-[var(--bg-base)]">
 
@@ -387,6 +425,8 @@ export function Layout({ children }: Props) {
       {/* ── Contenido principal ──────────────────────────── */}
       <div className={`layout-content flex-1 flex flex-col min-w-0 ${esEtiquetado ? 'pt-14 pb-20 tablet:pt-0 tablet:pb-0' : esOperador ? 'pb-20 tablet:pb-0 tablet:pl-0' : 'pl-14 tablet:pl-0'}`}>
 
+        {esAdmin && <AdminTopBar />}
+
         {offline && (
           <div className="offline-banner bg-[rgba(239,68,68,0.15)] border-b border-[rgba(239,68,68,0.3)] text-red-300 text-sm text-center py-2 px-4">
             Sin conexión — modo solo lectura
@@ -397,8 +437,8 @@ export function Layout({ children }: Props) {
         </main>
       </div>
 
-      {/* ── Nombre de usuario fijo esquina inferior derecha ── */}
-      {nombre && (
+      {/* ── Nombre de usuario fijo esquina inferior derecha (no admin) ── */}
+      {nombre && !esAdmin && (
         <div className="layout-nombre-fijo">
           <IconUser />
           <span>{nombre}</span>

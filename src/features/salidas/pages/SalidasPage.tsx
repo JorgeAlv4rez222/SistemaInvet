@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useNotasParaRevision } from '../hooks/useSalidas'
 import { useDetalleNota } from '../../notas/hooks/useNotas'
 import { RevisionFlow } from '../components/RevisionFlow'
@@ -8,121 +9,79 @@ import { useConectividad } from '../../../shared/hooks/useConectividad'
 import type { NotaParaRevision } from '../services/salidas.api'
 import type { ItemRevision } from '../components/RevisionFlow'
 
-type Vista =
+type VistaFlow =
   | { tipo: 'lista' }
   | { tipo: 'importar' }
   | { tipo: 'revision';   notaId: string; estadoNota: 'completa' | 'revisada' | 'despachada'; nombreChofer: string | null; tieneDev: boolean }
   | { tipo: 'devolucion'; notaId: string }
 
-const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-]
-const DIAS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
+type TabActivo = 'revision' | 'en_despacho' | 'despachadas'
 
-// ─── Iconos ────────────────────────────────────────────────────────────────
-function IcoSearch() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={16} height={16}>
-      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-    </svg>
-  )
+type NivelPrioridad = 'baja' | 'media' | 'alta'
+function getPrioridad(creadoEn: string): NivelPrioridad {
+  const horas = (Date.now() - new Date(creadoEn).getTime()) / 3_600_000
+  if (horas < 24) return 'baja'
+  if (horas < 48) return 'media'
+  return 'alta'
 }
-function IcoFiltro() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={15} height={15}>
-      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-    </svg>
-  )
+
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
+const DIAS  = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
+
+// ── Iconos ─────────────────────────────────────────────────────────────────
+function IcoSearch() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={15} height={15}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+}
+function IcoFilter({ size = 14 }: { size?: number }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
 }
 function IcoScan({ size = 16 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
-      <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
-      <line x1="7" y1="12" x2="17" y2="12"/>
-    </svg>
-  )
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
 }
-function IcoTruck({ size = 16 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
-      <circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
-    </svg>
-  )
+function IcoTruck({ size = 20 }: { size?: number }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
 }
 function IcoClock({ size = 14 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-    </svg>
-  )
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
 }
 function IcoBox({ size = 14 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-      <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
-    </svg>
-  )
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
 }
-function IcoCheck({ size = 18 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <polyline points="20 6 9 17 4 12"/>
-    </svg>
-  )
+function IcoDoc({ size = 14 }: { size?: number }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
 }
-function IcoDoc({ size = 16 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
-    </svg>
-  )
+function IcoGauge({ size = 20 }: { size?: number }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><path d="M12 2a10 10 0 0 1 7.07 17.07"/><path d="M5 19A10 10 0 0 1 12 2"/><line x1="12" y1="12" x2="15" y2="9"/><circle cx="12" cy="12" r="1.5"/></svg>
 }
-function IcoBuilding({ size = 15 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18"/><path d="M9 21V9"/><rect x="12" y="13" width="3" height="3"/><rect x="12" y="17" width="3" height="4"/>
-    </svg>
-  )
-}
-function IcoCalendar({ size = 15 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}>
-      <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-    </svg>
-  )
+function IcoUser({ size = 14 }: { size?: number }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={size} height={size}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
 }
 
+// ── Helpers ────────────────────────────────────────────────────────────────
 function tiempoRelativo(fecha: string): string {
   const diff = Date.now() - new Date(fecha).getTime()
-  const min = Math.floor(diff / 60000)
+  const min  = Math.floor(diff / 60000)
   if (min < 1) return 'hace un momento'
-  if (min < 60) return `hace ${min} min`
+  if (min < 60) return `Hace ${min} min`
   const h = Math.floor(min / 60)
-  if (h < 24) return `hace ${h} h`
+  if (h < 24) return `Hace ${h} h`
   const d = Math.floor(h / 24)
-  return `hace ${d} día${d !== 1 ? 's' : ''}`
+  return `Hace ${d} día${d !== 1 ? 's' : ''}`
 }
-
 function horaDespacho(fecha: string): string {
-  const d = new Date(fecha)
-  return d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })
+  return new Date(fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })
 }
-function fmtFechaHora(fecha: string | null): string {
-  if (!fecha) return '—'
+function fmtFechaCorta(fecha: string): string {
   const d = new Date(fecha)
-  const dd   = String(d.getDate()).padStart(2, '0')
-  const mm   = String(d.getMonth() + 1).padStart(2, '0')
-  const yy   = String(d.getFullYear()).slice(2)
-  const hora = d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })
-  return `${dd}-${mm}-${yy} · ${hora}`
+  return d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-// ─── RevisionConDetalle ────────────────────────────────────────────────────
+function BadgePrioridad({ nivel }: { nivel: NivelPrioridad }) {
+  const map = { baja: 'Prioridad: Baja', media: 'Prioridad: Media', alta: 'Prioridad: Alta' }
+  return <span className={`sd-badge-prio sd-badge-prio--${nivel}`}>{map[nivel]}</span>
+}
+
+// ── RevisionConDetalle ─────────────────────────────────────────────────────
 function RevisionConDetalle({
   notaId, estadoNota, nombreChofer, adminId, offline, tieneDev, onCerrar,
 }: {
@@ -134,16 +93,18 @@ function RevisionConDetalle({
   if (isError || !data) return <p className="error">Error al cargar la nota</p>
 
   const items: ItemRevision[] = data.productos.map((p) => ({
-    notaProductoId:          p.notaProductoId,
-    sku:                     p.sku,
-    nombre:                  p.nombre,
-    codigoBarra:             p.codigoBarra,
-    codigoBarraAlternativo:  p.codigoBaRalternativo ?? null,
-    cantidadSolicitada:      p.cantidadSolicitada,
-    cantidadDespachada:      p.cantidadDespachada,
-    revisadoAdmin:           p.revisadoAdmin || p.estado === 'sin_stock',
-    estado:                  p.estado,
-    skuEquivalente:          p.skuEquivalente ?? null,
+    notaProductoId:         p.notaProductoId,
+    sku:                    p.sku,
+    nombre:                 p.nombre,
+    codigoBarra:            p.codigoBarra,
+    codigoBarraAlternativo: p.codigoBaRalternativo ?? null,
+    cantidadSolicitada:     p.cantidadSolicitada,
+    cantidadDespachada:     p.cantidadDespachada,
+    revisadoAdmin:          p.revisadoAdmin || p.estado === 'sin_stock',
+    estado:                 p.estado,
+    skuEquivalente:         p.skuEquivalente ?? null,
+    cutcase:                (p as any).cutcase ?? 1,
+    master:                 (p as any).master  ?? 1,
   }))
 
   return (
@@ -168,29 +129,42 @@ function RevisionConDetalle({
   )
 }
 
-// ─── Página principal ──────────────────────────────────────────────────────
+// ── Página principal ───────────────────────────────────────────────────────
 export function SalidasPage() {
+  const navigate    = useNavigate()
   const adminId     = localStorage.getItem('user_id') ?? ''
-  const esAdmin     = ['admin', 'supervisor'].includes(localStorage.getItem('user_rol') ?? '')
+  const ROL         = localStorage.getItem('user_rol') ?? ''
+  const esAdmin     = ['admin', 'supervisor'].includes(ROL)
   const { offline } = useConectividad()
-  const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+
+  useEffect(() => {
+    if (ROL && !['admin', 'supervisor'].includes(ROL)) navigate('/', { replace: true })
+  }, [ROL, navigate])
+
+  const [vistaFlow, setVistaFlow] = useState<VistaFlow>({ tipo: 'lista' })
   const { data, isLoading, isError } = useNotasParaRevision()
 
-  const [busqueda,        setBusqueda]        = useState('')
-  const [filtroAnio,      setFiltroAnio]      = useState<string | undefined>(undefined)
-  const [filtroMes,       setFiltroMes]       = useState<string | undefined>(undefined)
-  const [filtroDia,       setFiltroDia]       = useState<string | undefined>(undefined)
-  const [filtroCliente,   setFiltroCliente]   = useState('')
-  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
-  const [tabActivo,       setTabActivo]       = useState<'revision' | 'despachadas'>('revision')
+  const [busqueda,       setBusqueda]       = useState('')
+  const [tabActivo,      setTabActivo]      = useState<TabActivo>('revision')
+  const [filtroAbierto,  setFiltroAbierto]  = useState(false)
+  const [filtroAnio,     setFiltroAnio]     = useState<string | undefined>(undefined)
+  const [filtroMes,      setFiltroMes]      = useState<string | undefined>(undefined)
+  const [filtroDia,      setFiltroDia]      = useState<string | undefined>(undefined)
+  const [filtroCliente,  setFiltroCliente]  = useState('')
+  const [ordenPrioridad, setOrdenPrioridad] = useState(false)
 
   const notas = useMemo(() => data ?? [], [data])
-  const hoy   = new Date().toISOString().slice(0, 10)
+  const hoy   = new Date().toLocaleDateString('sv') // YYYY-MM-DD en hora local
 
-  const kpis = useMemo(() => ({
-    porAuditar:      notas.filter((n) => n.estado === 'completa' || n.estado === 'revisada').length,
-    despachadasHoy:  notas.filter((n) => n.estado === 'despachada' && n.fechaDespacho?.startsWith(hoy)).length,
-  }), [notas, hoy])
+  const kpis = useMemo(() => {
+    const porRevisar     = notas.filter((n) => n.estado === 'completa' || n.estado === 'revisada').length
+    const enDespacho     = notas.filter((n) => n.estado === 'despachada' && n.fechaDespacho?.startsWith(hoy)).length
+    const totalDespachadas = notas.filter((n) => n.estado === 'despachada').length
+    const eficiencia     = totalDespachadas + porRevisar > 0
+      ? Math.round((totalDespachadas / (totalDespachadas + porRevisar)) * 100)
+      : 0
+    return { porRevisar, enDespacho, despachadasHoy: enDespacho, eficiencia }
+  }, [notas, hoy])
 
   const aniosDisponibles = useMemo(() => {
     const años = new Set(notas.map((n) => n.creadoEn?.slice(0, 4)).filter(Boolean))
@@ -198,27 +172,21 @@ export function SalidasPage() {
   }, [notas])
 
   const clientesDisponibles = useMemo(() => {
-    const set = new Set(
-      notas
-        .filter((n) => tabActivo === 'revision' ? n.estado === 'completa' || n.estado === 'revisada' : n.estado === 'despachada')
-        .map((n) => n.nombreCliente).filter(Boolean)
-    )
+    const set = new Set(notas.map((n) => n.nombreCliente).filter(Boolean))
     return Array.from(set).sort()
-  }, [notas, tabActivo])
+  }, [notas])
 
   const tieneFiltrFecha = !!(filtroAnio || filtroMes || filtroDia)
+  const filtrosActivos  = [filtroAnio, filtroMes, filtroDia, filtroCliente].filter(Boolean).length
+
+  const PRIO_ORD: Record<NivelPrioridad, number> = { alta: 0, media: 1, baja: 2 }
 
   const notasFiltradas = useMemo(() => {
-    let lista = notas.filter((n) =>
-      tabActivo === 'revision'
-        ? n.estado === 'completa' || n.estado === 'revisada'
-        : n.estado === 'despachada'
-    )
-
-    // En despachadas: mostrar solo hoy cuando no hay filtro de fecha ni búsqueda activa
-    if (tabActivo === 'despachadas' && !tieneFiltrFecha && !busqueda.trim()) {
-      lista = lista.filter((n) => n.fechaDespacho?.startsWith(hoy))
-    }
+    let lista = notas.filter((n) => {
+      if (tabActivo === 'revision')    return n.estado === 'completa' || n.estado === 'revisada'
+      if (tabActivo === 'en_despacho') return n.estado === 'despachada' && !!n.fechaDespacho?.startsWith(hoy)
+      return n.estado === 'despachada'
+    })
 
     if (busqueda.trim()) {
       const q = busqueda.trim().toLowerCase()
@@ -228,17 +196,13 @@ export function SalidasPage() {
     if (filtroAnio)    lista = lista.filter((n) => n.fechaDespacho?.slice(0, 4) === filtroAnio)
     if (filtroMes)     lista = lista.filter((n) => n.fechaDespacho?.slice(5, 7) === filtroMes)
     if (filtroDia)     lista = lista.filter((n) => n.fechaDespacho?.slice(8, 10) === filtroDia)
-    if (tabActivo === 'revision') {
-      lista = [...lista].sort((a, b) => {
-        if (a.estado === 'revisada' && b.estado !== 'revisada') return -1
-        if (a.estado !== 'revisada' && b.estado === 'revisada') return  1
-        return 0
-      })
-    }
-    return lista
-  }, [notas, tabActivo, busqueda, filtroAnio, filtroMes, filtroDia, filtroCliente, tieneFiltrFecha, hoy])
 
-  const filtrosActivos = [filtroAnio, filtroMes, filtroDia, filtroCliente].filter(Boolean).length
+    if (tabActivo !== 'despachadas' && ordenPrioridad) {
+      lista = [...lista].sort((a, b) => PRIO_ORD[getPrioridad(a.creadoEn)] - PRIO_ORD[getPrioridad(b.creadoEn)])
+    }
+
+    return lista
+  }, [notas, tabActivo, busqueda, filtroAnio, filtroMes, filtroDia, filtroCliente, tieneFiltrFecha, hoy, ordenPrioridad])
 
   function limpiarFiltros() {
     setFiltroAnio(undefined); setFiltroMes(undefined)
@@ -246,260 +210,281 @@ export function SalidasPage() {
   }
 
   function abrirRevision(nota: NotaParaRevision) {
-    setVista({ tipo: 'revision', notaId: nota.notaId, estadoNota: nota.estado, nombreChofer: nota.nombreChofer, tieneDev: nota.tieneDev })
+    setVistaFlow({ tipo: 'revision', notaId: nota.notaId, estadoNota: nota.estado, nombreChofer: nota.nombreChofer, tieneDev: nota.tieneDev })
   }
 
-  if (vista.tipo === 'importar') {
+  if (ROL && !['admin', 'supervisor'].includes(ROL)) return null
+
+  if (vistaFlow.tipo === 'importar') {
     return (
       <ImportarNotaRevisionFlow
         adminId={adminId}
-        onVolver={() => setVista({ tipo: 'lista' })}
-        onCreada={(notaId) => setVista({ tipo: 'revision', notaId, estadoNota: 'completa', nombreChofer: null, tieneDev: false })}
+        onVolver={() => setVistaFlow({ tipo: 'lista' })}
+        onCreada={(notaId) => setVistaFlow({ tipo: 'revision', notaId, estadoNota: 'completa', nombreChofer: null, tieneDev: false })}
       />
     )
   }
-
-  if (vista.tipo === 'revision') {
+  if (vistaFlow.tipo === 'revision') {
     return (
       <RevisionConDetalle
-        notaId={vista.notaId}
-        estadoNota={vista.estadoNota}
-        nombreChofer={vista.nombreChofer}
+        notaId={vistaFlow.notaId}
+        estadoNota={vistaFlow.estadoNota}
+        nombreChofer={vistaFlow.nombreChofer}
         adminId={adminId}
         offline={offline}
-        tieneDev={vista.tieneDev}
-        onCerrar={() => setVista({ tipo: 'lista' })}
+        tieneDev={vistaFlow.tieneDev}
+        onCerrar={() => setVistaFlow({ tipo: 'lista' })}
       />
     )
   }
-
-  if (vista.tipo === 'devolucion') {
+  if (vistaFlow.tipo === 'devolucion') {
     return (
       <DevolucionFlow
-        notaId={vista.notaId}
+        notaId={vistaFlow.notaId}
         adminId={adminId}
-        onCerrar={() => setVista({ tipo: 'lista' })}
+        onCerrar={() => setVistaFlow({ tipo: 'lista' })}
       />
     )
   }
 
+  const fechaHoy = new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
+
   return (
-    <div className="notas-page">
-      <h1 className="notas-titulo">NV Despacho</h1>
+    <div className="sd-page">
+
+      {/* Encabezado */}
+      <div className="sd-header">
+        <div>
+          <h1 className="sd-titulo">NV Despacho</h1>
+          <p className="sd-subtitulo">
+            Revisión y despacho de notas de venta. Verifica cada ítem escaneando su código,
+            asigna el chofer y confirma el despacho al cliente.
+          </p>
+        </div>
+      </div>
 
       {offline && <div className="aviso-offline">Sin conexión — modo solo lectura.</div>}
 
-      {/* KPI strip */}
+      {/* KPIs */}
       {!isLoading && !isError && (
-        <div className="notas-kpi-row">
-          <div className={`notas-kpi-card ${kpis.porAuditar > 0 ? 'notas-kpi-card--amber' : ''}`}>
-            <span className="notas-kpi-icon"><IcoScan size={18} /></span>
-            <div>
-              <span className="notas-kpi-num">{kpis.porAuditar}</span>
-              <span className="notas-kpi-label">Por Revisar</span>
+        <div className="sd-kpis">
+          <div className="sd-kpi sd-kpi--amber">
+            <div className="sd-kpi-icon sd-kpi-icon--amber"><IcoScan size={20} /></div>
+            <div className="sd-kpi-body">
+              <span className="sd-kpi-num">{kpis.porRevisar}</span>
+              <span className="sd-kpi-lbl">Por Revisar</span>
             </div>
+            {kpis.porRevisar > 0 && <span className="sd-kpi-badge sd-kpi-badge--amber">Requiere acción</span>}
           </div>
-          <div className={`notas-kpi-card ${kpis.despachadasHoy > 0 ? 'notas-kpi-card--green' : ''}`}>
-            <span className="notas-kpi-icon"><IcoTruck size={18} /></span>
-            <div>
-              <span className="notas-kpi-num">{kpis.despachadasHoy}</span>
-              <span className="notas-kpi-label">Despachadas hoy</span>
+          <div className="sd-kpi sd-kpi--green">
+            <div className="sd-kpi-icon sd-kpi-icon--green"><IcoTruck size={20} /></div>
+            <div className="sd-kpi-body">
+              <span className="sd-kpi-num">{kpis.despachadasHoy}</span>
+              <span className="sd-kpi-lbl">Despachadas hoy</span>
             </div>
+            {kpis.despachadasHoy > 0 && <span className="sd-kpi-badge sd-kpi-badge--green">En ruta</span>}
           </div>
         </div>
       )}
 
-      {/* Subtítulo informativo */}
-      <p className="notas-descripcion">Revisión y despacho de notas de venta. Verifica cada ítem escaneando su código, asigna el chofer y confirma el despacho al cliente.</p>
-
-      {/* Búsqueda + Filtro */}
-      <div className="notas-toolbar">
-        <div className="ing-busqueda">
-          <span className="ing-busqueda-icono"><IcoSearch /></span>
+      {/* Toolbar */}
+      <div className="sd-toolbar">
+        <div className="sd-search-wrap">
+          <IcoSearch />
           <input
             type="search"
-            placeholder="Buscar por número de NV o cliente"
+            className="sd-search"
+            placeholder="Buscar por número de NV, cliente o transportista..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             autoComplete="off"
           />
-          {busqueda && (
-            <button className="ing-busqueda-limpiar" onClick={() => setBusqueda('')}>✕</button>
-          )}
+          {busqueda && <button className="sd-search-clear" onClick={() => setBusqueda('')}>✕</button>}
         </div>
-        <button
-          type="button"
-          className={`ing-filtrar-btn ${filtrosAbiertos ? 'ing-filtrar-btn--abierto' : ''}`}
-          aria-expanded={filtrosAbiertos}
-          onClick={() => setFiltrosAbiertos((v) => !v)}
-        >
-          <IcoFiltro />
-          Filtro
-          {filtrosActivos > 0 && <span className="ing-filtrar-badge">{filtrosActivos}</span>}
-        </button>
+        <div className="sd-toolbar-dcha">
+          <button
+            type="button"
+            className={`sd-btn-filtro ${filtroAbierto ? 'sd-btn-filtro--active' : ''}`}
+            onClick={() => setFiltroAbierto((v) => !v)}
+          >
+            <IcoFilter /> Filtrar por
+            {filtrosActivos > 0 && <span className="sd-filtro-count">{filtrosActivos}</span>}
+          </button>
+          <button
+            type="button"
+            className={`sd-btn-filtro ${ordenPrioridad ? 'sd-btn-filtro--active' : ''}`}
+            onClick={() => setOrdenPrioridad((v) => !v)}
+            title="Ordenar por prioridad (Alta → Media → Baja)"
+          >
+            ↑ Prioridad
+          </button>
+        </div>
       </div>
 
+      {/* Panel filtros */}
+      {filtroAbierto && (
+        <div className="sd-filtros-panel">
+          <div className="sd-filtros-row">
+            <div className="sd-filtro-grupo">
+              <label className="sd-filtro-label">Fecha despacho</label>
+              <div className="sd-filtro-fecha">
+                <select className="sd-select" value={filtroDia ?? ''} onChange={(e) => setFiltroDia(e.target.value || undefined)}>
+                  <option value="">Día</option>
+                  {DIAS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <select className="sd-select" value={filtroMes ?? ''} onChange={(e) => setFiltroMes(e.target.value || undefined)}>
+                  <option value="">Mes</option>
+                  {MESES.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
+                </select>
+                <select className="sd-select" value={filtroAnio ?? ''} onChange={(e) => setFiltroAnio(e.target.value || undefined)}>
+                  <option value="">Año</option>
+                  {aniosDisponibles.map((a) => <option key={a} value={a}>{a}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="sd-filtro-grupo">
+              <label className="sd-filtro-label">Cliente</label>
+              <select className="sd-select sd-select--wide" value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)}>
+                <option value="">Todos los clientes</option>
+                {clientesDisponibles.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            {filtrosActivos > 0 && (
+              <button className="sd-btn-limpiar" onClick={limpiarFiltros}>
+                Limpiar ({filtrosActivos})
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Tabs */}
-      <div className="sal-tabs-estado">
+      <div className="sd-tabs">
         <button
           type="button"
-          className={`sal-estado-btn ${tabActivo === 'revision' ? 'sal-estado-btn--activo' : ''}`}
+          className={`sd-tab ${tabActivo === 'revision' ? 'sd-tab--active' : ''}`}
           onClick={() => { setTabActivo('revision'); limpiarFiltros() }}
         >
           Listas para revisar
-          {kpis.porAuditar > 0 && (
-            <span className="notas-tab-badge">{kpis.porAuditar}</span>
-          )}
+          <span className="sd-tab-badge">{kpis.porRevisar}</span>
         </button>
         <button
           type="button"
-          className={`sal-estado-btn ${tabActivo === 'despachadas' ? 'sal-estado-btn--activo sal-estado-btn--despachada' : ''}`}
+          className={`sd-tab ${tabActivo === 'en_despacho' ? 'sd-tab--active' : ''}`}
+          onClick={() => { setTabActivo('en_despacho'); limpiarFiltros() }}
+        >
+          En despacho
+          <span className="sd-tab-badge">{kpis.enDespacho}</span>
+        </button>
+        <button
+          type="button"
+          className={`sd-tab ${tabActivo === 'despachadas' ? 'sd-tab--active sd-tab--despachada' : ''}`}
           onClick={() => { setTabActivo('despachadas'); limpiarFiltros() }}
         >
           Despachadas
         </button>
       </div>
 
-      {/* Filtros */}
-      {filtrosAbiertos && (
-        <div className="ing-filtros-panel">
-          <div className="ing-filtro-grupo">
-            <span className="ing-filtro-label">Fecha</span>
-            <div className="ing-filtro-opciones">
-              <select className="ing-filtro-select" value={filtroDia ?? ''} onChange={(e) => setFiltroDia(e.target.value || undefined)}>
-                <option value="">Día</option>
-                {DIAS.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-              <select className="ing-filtro-select" value={filtroMes ?? ''} onChange={(e) => setFiltroMes(e.target.value || undefined)}>
-                <option value="">Mes</option>
-                {MESES.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-              </select>
-              <select className="ing-filtro-select" value={filtroAnio ?? ''} onChange={(e) => setFiltroAnio(e.target.value || undefined)}>
-                <option value="">Año</option>
-                {aniosDisponibles.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="ing-filtro-grupo" style={{ marginTop: 8 }}>
-            <span className="ing-filtro-label">Cliente</span>
-            <select className="ing-filtro-select" value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)}
-              style={{ width: '100%' }}>
-              <option value="">Todos los clientes</option>
-              {clientesDisponibles.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          {filtrosActivos > 0 && (
-            <button type="button" className="ing-filtro-limpiar" onClick={limpiarFiltros} style={{ marginTop: 8 }}>
-              Limpiar filtros ({filtrosActivos})
-            </button>
-          )}
-        </div>
-      )}
-
+      {/* Lista */}
       {isLoading && <p className="cargando">Cargando notas…</p>}
       {isError   && <p className="error">Error al cargar notas</p>}
 
-      {/* Indicador: mostrando solo hoy */}
-      {tabActivo === 'despachadas' && !tieneFiltrFecha && !busqueda.trim() && (
-        <div className="sal-hoy-banner">
-          Mostrando despachos de hoy
-          <button
-            className="sal-hoy-ver-anteriores"
-            onClick={() => setFiltrosAbiertos(true)}
-          >
-            Ver anteriores
-          </button>
+      {/* Banner informativo en tab En despacho */}
+      {tabActivo === 'en_despacho' && (
+        <div className="sd-hoy-banner">
+          Despachos de hoy · {new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })}
         </div>
       )}
 
       {!isLoading && !isError && notasFiltradas.length === 0 && (
         <div className="notas-vacio">
-          <p>{filtrosActivos > 0 || busqueda
-            ? 'Sin resultados para el filtro aplicado'
-            : tabActivo === 'despachadas'
-              ? 'No hay notas despachadas hoy'
-              : 'No hay notas listas para revisar'
-          }</p>
+          <p>{tabActivo === 'despachadas' ? 'No hay notas despachadas' : tabActivo === 'en_despacho' ? 'No hay notas despachadas hoy' : 'No hay notas listas para revisar'}</p>
         </div>
       )}
 
-      {/* Cards */}
       {!isLoading && !isError && notasFiltradas.length > 0 && (
-        <div className="notas-cards">
-          {notasFiltradas.map((nota: NotaParaRevision) => {
-            const esDespachada = nota.estado === 'despachada'
-            const esRevisada   = nota.estado === 'revisada'
-            return (
-              <div key={nota.notaId} className="nota-card sal-card">
-                <div className="nota-card-header">
-                  <span className="nota-card-numero">{nota.numeroNota}</span>
-                  <span className={`badge ${esDespachada ? 'badge-despachada' : esRevisada ? 'badge-revisada' : 'badge-completa'}`}>
-                    {esDespachada ? 'Despachada' : esRevisada ? 'Revisada' : 'Lista para revisar'}
-                  </span>
-                </div>
-                <div className="nota-card-cliente" style={{ marginLeft: 0 }}>{nota.nombreCliente}</div>
-                <hr className="nota-card-divider" />
-                <div className="nota-card-meta">
-                  <div className="nota-card-meta-izq">
-                    <span className="nota-expand-item">
-                      <IcoBox size={14} />
-                      {nota.totalProductos} ítem{nota.totalProductos !== 1 ? 's' : ''}
-                    </span>
-                    <span className="nota-card-sep" aria-hidden="true">|</span>
-                    <span className="nota-expand-item">
-                      <IcoClock size={14} />
-                      {esDespachada && nota.fechaDespacho
-                        ? horaDespacho(nota.fechaDespacho)
-                        : tiempoRelativo(nota.actualizadoEn ?? nota.creadoEn)
-                      }
-                    </span>
-                    <span className="nota-card-sep" aria-hidden="true">|</span>
-                    {(esDespachada || nota.nombreChofer) && (
-                      <span className="nota-expand-item">
-                        <IcoTruck size={14} />
-                        {nota.nombreChofer ?? 'Sin chofer'}
+        <>
+          <div className="sd-cards">
+            {notasFiltradas.map((nota: NotaParaRevision) => {
+              const esDespachada = nota.estado === 'despachada'
+              const esRevisada   = nota.estado === 'revisada'
+              const prioNivel    = !esDespachada ? getPrioridad(nota.creadoEn) : null
+
+              return (
+                <div key={nota.notaId} className={`sd-card${prioNivel ? ` sd-card--prio-${prioNivel}` : ''}`}>
+                  <div className="sd-card-top">
+                    <div className="sd-card-info">
+                      <span className="sd-card-num">{nota.numeroNota}</span>
+                      <span className="sd-card-cliente">{nota.nombreCliente}</span>
+                    </div>
+                    <div className="sd-card-badges">
+                      {prioNivel && <BadgePrioridad nivel={prioNivel} />}
+                      <span className={`sd-badge-estado sd-badge-estado--${nota.estado}`}>
+                        {esDespachada ? 'Despachada' : esRevisada ? 'Revisada' : 'Lista para revisar'}
                       </span>
-                    )}
-                    {nota.comentarioDespacho && (
-                      <>
-                        <span className="nota-card-sep" aria-hidden="true">|</span>
-                        <span className="nota-expand-item sal-comentario" title={nota.comentarioDespacho}>
-                          {nota.comentarioDespacho}
-                        </span>
-                      </>
-                    )}
+                    </div>
                   </div>
-                  <div className="sal-card-acciones">
-                    <button
-                      className={`btn-primario nota-card-btn ${esDespachada ? 'sal-btn-revisar' : 'sal-btn-auditar'}`}
-                      disabled={offline}
-                      onClick={() => abrirRevision(nota)}
-                    >
-                      {esDespachada
-                        ? <><IcoDoc size={14} /> Ver despacho</>
-                        : <><IcoScan size={14} /> Revisar NV</>
-                      }
-                    </button>
-                    {esDespachada && esAdmin && !nota.tieneDev && (
+
+                  <div className="sd-card-mid">
+                    <div className="sd-card-meta">
+                      <span className="sd-meta-item"><IcoBox size={13} />{nota.totalProductos} ítem{nota.totalProductos !== 1 ? 's' : ''}</span>
+                      <span className="sd-meta-sep">|</span>
+                      <span className="sd-meta-item">
+                        <IcoClock size={13} />
+                        {esDespachada && nota.fechaDespacho ? horaDespacho(nota.fechaDespacho) : tiempoRelativo(nota.actualizadoEn ?? nota.creadoEn)}
+                      </span>
+                      {nota.nombreChofer && (
+                        <>
+                          <span className="sd-meta-sep">|</span>
+                          <span className="sd-meta-item">
+                            <IcoUser size={13} />
+                            {nota.nombreChofer}
+                          </span>
+                        </>
+                      )}
+                      {nota.comentarioDespacho && (
+                        <>
+                          <span className="sd-meta-sep">|</span>
+                          <span className="sd-meta-item sd-meta-comentario" title={nota.comentarioDespacho}>{nota.comentarioDespacho}</span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="sd-card-acciones">
                       <button
-                        className="btn-primario nota-card-btn sal-btn-devolucion"
+                        className="sd-btn-revisar"
                         disabled={offline}
-                        onClick={() => setVista({ tipo: 'devolucion', notaId: nota.notaId })}
+                        onClick={() => abrirRevision(nota)}
                       >
-                        Devolución
+                        {esDespachada ? <><IcoDoc size={14} /> Ver despacho</> : <><IcoScan size={14} /> Revisar NV</>}
                       </button>
-                    )}
-                    {esDespachada && nota.tieneDev && (
-                      <span className={`badge sal-badge-devolucion sal-badge-devolucion--${nota.tipoDev ?? 'parcial'}`}>
-                        {nota.tipoDev === 'total' ? 'Dev. total' : 'Dev. parcial'}
-                      </span>
-                    )}
+                      {esDespachada && esAdmin && !nota.tieneDev && (
+                        <button
+                          className="sd-btn-devolucion"
+                          disabled={offline}
+                          onClick={() => setVistaFlow({ tipo: 'devolucion', notaId: nota.notaId })}
+                        >
+                          Devolución
+                        </button>
+                      )}
+                      {esDespachada && nota.tieneDev && (
+                        <span className={`sd-badge-dev sd-badge-dev--${nota.tipoDev ?? 'parcial'}`}>
+                          {nota.tipoDev === 'total' ? 'Dev. total' : 'Dev. parcial'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+
+          {/* Pie de tabla */}
+          <p className="sd-footer-txt">
+            Mostrando {notasFiltradas.length} {tabActivo === 'revision' ? 'órdenes por revisar' : tabActivo === 'en_despacho' ? 'en despacho' : 'despachadas'}
+            {tabActivo === 'despachadas' && !tieneFiltrFecha && ` · ${fechaHoy}`}
+          </p>
+        </>
       )}
     </div>
   )

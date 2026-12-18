@@ -16,6 +16,8 @@ export type ItemRevision = {
   revisadoAdmin:           boolean
   estado:                  string
   skuEquivalente:          string | null
+  cutcase?:                number
+  master?:                 number
 }
 
 type Paso =
@@ -582,6 +584,38 @@ export function RevisionFlow({
                 </span>
               </div>
             )}
+            {(() => {
+              const cc = item.cutcase ?? 1
+              if (cc <= 1) return null
+              const cajas   = Math.floor(item.cantidadDespachada / cc)
+              const sueltas = item.cantidadDespachada % cc
+              return (
+                <div className="rv2-cutcase">
+                  <div className="rv2-cutcase-header">Desglose despacho</div>
+                  <div className="rv2-cutcase-chips">
+                    {cajas > 0 && (
+                      <div className="rv2-cutcase-chip rv2-cutcase-chip--caja">
+                        <span className="rv2-cutcase-chip-num">{cajas}</span>
+                        <div className="rv2-cutcase-chip-info">
+                          <span className="rv2-cutcase-chip-lbl">caja{cajas !== 1 ? 's' : ''}</span>
+                          <span className="rv2-cutcase-chip-sub">{cc} u/caja</span>
+                        </div>
+                      </div>
+                    )}
+                    {cajas > 0 && sueltas > 0 && <span className="rv2-cutcase-plus">+</span>}
+                    {sueltas > 0 && (
+                      <div className="rv2-cutcase-chip rv2-cutcase-chip--suelta">
+                        <span className="rv2-cutcase-chip-num">{sueltas}</span>
+                        <div className="rv2-cutcase-chip-info">
+                          <span className="rv2-cutcase-chip-lbl">sueltas</span>
+                          <span className="rv2-cutcase-chip-sub">unidades</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })()}
             {puedeRevisar && (
               <button
                 className="rv2-btn-revisar"

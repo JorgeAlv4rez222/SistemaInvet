@@ -41,6 +41,8 @@ export type NotaProductoResumen = {
   comentarioOperador:    string | null
   revisadoAdmin:         boolean
   equivalentes:          ProductoConStock[]
+  cutcase:               number
+  master:                number
 }
 
 export type CrearNotaInput = {
@@ -225,7 +227,7 @@ async function obtenerEquivalentesConStock(sku: string): Promise<ProductoConStoc
 }
 
 async function enriquecerNotaProducto(
-  np: NotaProducto & { productos: { sku: string; nombre: string; codigo_barra: string; codigo_barra_alternativo?: string | null } | null;
+  np: NotaProducto & { productos: { sku: string; nombre: string; codigo_barra: string; codigo_barra_alternativo?: string | null; cutcase?: number | null; master?: number | null } | null;
                        productos_equivalente?: { sku: string; codigo_barra: string; codigo_barra_alternativo?: string | null } | null }
 ): Promise<NotaProductoResumen> {
   const sku = np.productos?.sku ?? ''
@@ -255,6 +257,8 @@ async function enriquecerNotaProducto(
     comentarioOperador:    np.comentario_operador,
     revisadoAdmin:         np.revisado_admin,
     equivalentes,
+    cutcase:               np.productos?.cutcase ?? 1,
+    master:                np.productos?.master  ?? 1,
   }
 }
 
@@ -379,7 +383,7 @@ export const notasService = {
         *,
         nota_productos(
           *,
-          productos!nota_productos_producto_id_fkey(sku, nombre, codigo_barra, codigo_barra_alternativo),
+          productos!nota_productos_producto_id_fkey(sku, nombre, codigo_barra, codigo_barra_alternativo, cutcase, master),
           productos_equivalente:productos!nota_productos_producto_equivalente_id_fkey(sku, codigo_barra, codigo_barra_alternativo)
         ),
         devoluciones(id, devolucion_items(cantidad, productos(sku, nombre)))
