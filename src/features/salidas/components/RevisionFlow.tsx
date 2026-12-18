@@ -584,7 +584,7 @@ export function RevisionFlow({
                 </span>
               </div>
             )}
-            {(() => {
+            {scanOk && (() => {
               const cc = item.cutcase ?? 1
               if (cc <= 1) return null
               const cajas   = Math.floor(item.cantidadDespachada / cc)
