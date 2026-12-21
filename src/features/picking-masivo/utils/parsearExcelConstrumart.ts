@@ -31,7 +31,7 @@ const COL = {
   GUIA:         'guia',
   LPN:          'lpn',
   POSICION:     'posición',
-  CODIGO_BARRA: 'cód. empaque(ean13/dun14)',
+  CODIGO_BARRA: 'cod. empaque',
   PLU_SAP:      'cod. plu sap',
   COD_PROV:     'cod. proveedor',
   TIENDA:       'nombre local destino',
