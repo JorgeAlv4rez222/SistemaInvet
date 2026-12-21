@@ -162,9 +162,8 @@ export function NotasPage() {
   const ADMIN_ID    = localStorage.getItem('user_id') ?? ''
   const ROL         = localStorage.getItem('user_rol') ?? ''
 
-  // Guard admin-only
   useEffect(() => {
-    if (ROL && ROL !== 'admin') navigate('/', { replace: true })
+    if (ROL && !['admin', 'supervisor', 'operador'].includes(ROL)) navigate('/', { replace: true })
   }, [ROL, navigate])
 
   const [vista,       setVista]       = useState<Vista>('activas')
@@ -228,7 +227,7 @@ export function NotasPage() {
     )
   }
 
-  if (ROL && ROL !== 'admin') return null
+  if (ROL && !['admin', 'supervisor', 'operador'].includes(ROL)) return null
 
   return (
     <div className="nv-page">
